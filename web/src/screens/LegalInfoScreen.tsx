@@ -1,9 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
 import { Brand, Screen } from '../components/ui';
 import { LEGAL_CONTACT, LEGAL_DOCUMENTS, type LegalDocumentKind } from '../legal/legalContent';
 
-export function LegalInfoScreen({ document }: { document: LegalDocumentKind }) {
+import { GuestDeletionRequest } from './GuestDeletionRequest';
+
+export type GuestDeletionActions = ComponentProps<typeof GuestDeletionRequest>;
+
+export function LegalInfoScreen({ document, guestDeletion }: { document: LegalDocumentKind; guestDeletion?: GuestDeletionActions }) {
   const content = LEGAL_DOCUMENTS[document];
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -34,6 +38,7 @@ export function LegalInfoScreen({ document }: { document: LegalDocumentKind }) {
             </dl> : null}
           </section>
         ))}
+        {document === "deletion" && guestDeletion && <GuestDeletionRequest {...guestDeletion} />}
         <section className="legal-contact" aria-labelledby="legal-contact-title">
           <h2 id="legal-contact-title">운영 및 개인정보 문의</h2>
           <p>{LEGAL_CONTACT.operator} · 대표 {LEGAL_CONTACT.representative}</p>

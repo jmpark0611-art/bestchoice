@@ -22,9 +22,9 @@ function NavigationProbe() {
   </div>;
 }
 
-function open(path: string) {
+function open(path: string, props: Parameters<typeof App>[0] = {}) {
   // Match the app's declarative BrowserRouter without Data Router Request objects.
-  render(<MemoryRouter initialEntries={[path]}><NavigationProbe /><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[path]}><NavigationProbe /><App {...props} /></MemoryRouter>);
 }
 
 function expectPath(path: string) {
@@ -144,4 +144,27 @@ it.each([
   } finally {
     mailLink.removeEventListener('click', denyMail);
   }
+});
+
+it('keeps the in-app deletion request disabled in the normal boot configuration', () => {
+  open('/delete-data');
+  expect(screen.queryByRole('button', { name: /삭제 요청 보내기/ })).not.toBeInTheDocument();
+  expectNoServerAccess();
+});
+
+it('uses the existing deletion route when isolated actions are supplied, without requesting on entry', async () => {
+  const user = userEvent.setup();
+  const submit = vi.fn(async () => ({ requestId: '00000000-0000-4000-8000-000000000001', status: 'received' as const }));
+  open('/about', { guestDeletion: { submit } });
+  await user.click(screen.getByRole('link', { name: '개인정보처리방침' }));
+  expect(screen.queryByRole('button', { name: '삭제 요청 보내기' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('link', { name: '데이터 삭제 안내 보기' }));
+  const button = screen.getByRole('button', { name: '삭제 요청 보내기' });
+  expect(button).toBeDisabled();
+  expect(submit).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('checkbox', { name: /게스트 계정 삭제를 요청/ }));
+  await user.click(button);
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(await screen.findByRole('status')).toHaveTextContent('아직 삭제가 완료된 건 아니에요');
+  expectNoServerAccess();
 });
