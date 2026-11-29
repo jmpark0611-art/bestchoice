@@ -28,7 +28,6 @@ jobs:
     env:
       CLI_URL: https://github.com/supabase/cli/releases/download/v3.2.0/supabase_3.2.0_linux_amd64.tar.gz
       CLI_SHA256: fb88b175a817563505be02c60872060bcb8d5c869a1aa5656eaeb085d4a2f1e4
-      STACK: ${{ runner.temp }}/genie-e2e
     defaults:
       run:
         shell: bash
@@ -43,6 +42,7 @@ jobs:
       - name: Install pinned Supabase CLI 3.2.0
         run: |
           set -euo pipefail
+          echo "STACK=$RUNNER_TEMP/genie-e2e" >> "$GITHUB_ENV"
           curl -fsSL "$CLI_URL" -o "$RUNNER_TEMP/cli.tgz"
           echo "$CLI_SHA256  $RUNNER_TEMP/cli.tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/cli" && tar -xzf "$RUNNER_TEMP/cli.tgz" -C "$RUNNER_TEMP/cli" supabase
