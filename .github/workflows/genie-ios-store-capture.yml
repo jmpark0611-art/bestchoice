@@ -1,0 +1,81 @@
+name: Genie iOS store screenshot capture
+on:
+  push:
+    branches: [ci/genie-ios-store-capture-20261129]
+    paths: ['.github/workflows/genie-ios-store-capture.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 619a5fdc48b7ff6a49dfcc37ebab354330083c82
+          persist-credentials: false
+          path: app-source
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d0f374ae6a84adc517c973080474b4a72cac3df5
+          persist-credentials: false
+          path: release-tools
+          sparse-checkout: ci/genie-ios
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build the pinned source with the non-production preview configuration
+        working-directory: app-source/web
+        run: |
+          xcodebuild -version
+          npm ci --no-audit --no-fund
+          npm run native:preview
+          grep -rFq 'https://genie-test.invalid' dist/assets
+          node "$GITHUB_WORKSPACE/release-tools/ci/genie-ios/prepare.mjs" "$PWD" 2
+          npx --no-install cap sync ios
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/genie-build" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Capture and verify portrait phone and tablet screenshots
+        run: |
+          APP="$RUNNER_TEMP/genie-build/Build/Products/Release-iphonesimulator/App.app"
+          OUT="$RUNNER_TEMP/genie-store-screenshots"
+          mkdir -p "$OUT"
+          BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          test "$BUNDLE" = com.jmpark0611.genie
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = 2
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/genie-devices.json"
+          capture() {
+            local model="$1" output="$2" width="$3" height="$4" udid
+            udid="$(node -e '
+              const data = require(process.argv[1]).devices;
+              const match = Object.entries(data)
+                .filter(([runtime]) => runtime.includes(".iOS-26-"))
+                .sort(([a], [b]) => b.localeCompare(a, undefined, {numeric:true}))
+                .flatMap(([, devices]) => devices)
+                .find(d => d.isAvailable && d.name === process.argv[2]);
+              if (!match) throw Error("Missing simulator: " + process.argv[2]);
+              console.log(match.udid);
+            ' "$RUNNER_TEMP/genie-devices.json" "$model")"
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+            xcrun simctl ui "$udid" appearance light
+            xcrun simctl install "$udid" "$APP"
+            xcrun simctl launch "$udid" "$BUNDLE" -AppleLanguages '(ko)' -AppleLocale ko_KR
+            sleep 10
+            xcrun simctl io "$udid" screenshot "$OUT/$output"
+            test "$(sips -g pixelWidth "$OUT/$output" | awk '/pixelWidth:/ {print $2}')" = "$width"
+            test "$(sips -g pixelHeight "$OUT/$output" | awk '/pixelHeight:/ {print $2}')" = "$height"
+            xcrun simctl shutdown "$udid"
+          }
+          capture 'iPhone 17 Pro' genie-iphone-17-pro-ko.png 1206 2622
+          capture 'iPad Pro 13-inch (M5)' genie-ipad-pro-13-ko.png 2064 2752
+      - name: Keep only the verified PNGs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: genie-ios-store-screenshots
+          path: ${{ runner.temp }}/genie-store-screenshots/*.png
+          if-no-files-found: error
+          retention-days: 3
