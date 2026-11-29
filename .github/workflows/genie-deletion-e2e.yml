@@ -56,11 +56,13 @@ jobs:
           set -euo pipefail
           mkdir -p "$STACK" && cd "$STACK"
           supabase init --force >/dev/null
+          mkdir -p supabase/migrations
           cp "$GITHUB_WORKSPACE"/supabase/migrations/*.sql supabase/migrations/
           sed -i 's/^project_id = .*/project_id = "genie-deletion-e2e"/' supabase/config.toml
           sed -i 's/^schemas = \["public", "graphql_public"\]/schemas = ["public", "graphql_public", "genie_ops"]/' supabase/config.toml
           sed -i 's/^enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' supabase/config.toml
-          grep -n '^schemas\|^enable_anonymous_sign_ins\|^project_id' supabase/config.toml
+          grep -n '^schemas = \["public", "graphql_public", "genie_ops"\]' supabase/config.toml
+          grep -n '^enable_anonymous_sign_ins = true' supabase/config.toml
           ls supabase/migrations
 
       - name: Start local Auth, PostgREST and Postgres only
