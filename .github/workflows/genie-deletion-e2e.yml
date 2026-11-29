@@ -59,9 +59,7 @@ jobs:
           mkdir -p supabase/migrations
           cp "$GITHUB_WORKSPACE"/supabase/migrations/*.sql supabase/migrations/
           sed -i 's/^project_id = .*/project_id = "genie-deletion-e2e"/' supabase/config.toml
-          sed -i 's/^schemas = \["public", "graphql_public"\]/schemas = ["public", "graphql_public", "genie_ops"]/' supabase/config.toml
           sed -i 's/^enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' supabase/config.toml
-          grep -n '^schemas = \["public", "graphql_public", "genie_ops"\]' supabase/config.toml
           grep -n '^enable_anonymous_sign_ins = true' supabase/config.toml
           ls supabase/migrations
 
@@ -90,8 +88,10 @@ jobs:
           $Q -c "set genie.allow_local_question_safety_proposal='on'" -f $F/vs-question-safety.proposal.sql
           $Q -c "set genie.allow_local_guest_delete_proposal='on'" -f $F/genie-deletion-intake.proposal.sql \
              -f $F/genie-deletion-worker.proposal.sql -f web/qa/genie-deletion-e2e/genie-deletion-guard.proposal.sql
-          $Q -c "notify pgrst, 'reload schema'"
-          sleep 3
+          # Expose genie_ops to PostgREST only now that it exists (in-database config, local stack only).
+          $Q -c "alter role authenticator set pgrst.db_schemas = 'public,graphql_public,genie_ops'" \
+             -c "notify pgrst, 'reload config'" -c "notify pgrst, 'reload schema'"
+          sleep 5
 
       - name: Install web dependencies (+ pg for the worker connection)
         working-directory: web
