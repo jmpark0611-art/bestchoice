@@ -260,3 +260,16 @@ h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 18px; 
 .legal-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding-left: 24px; }
 .legal-contact { padding-top: 16px; border-top: 2px solid var(--ink); }
 .legal-contact-address { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+
+.consent-panel {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  padding: 16px; border: 2px solid var(--ink); border-radius: 12px; overflow-wrap: anywhere;
+}
+.consent-panel h1 { font-size: clamp(24px, 7vw, 36px); line-height: 1.2; }
+.consent-panel p, .consent-fields { margin: 0; }
+.consent-fields { display: grid; grid-template-columns: minmax(0, 6em) minmax(0, 1fr); gap: 8px 12px; }
+.consent-fields dt { font-weight: 700; }
+.consent-fields dd { margin: 0; white-space: pre-wrap; }
+.consent-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.consent-actions .btn { flex: 1 1 auto; min-height: 44px; }
+.consent-actions .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }

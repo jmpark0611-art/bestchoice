@@ -143,6 +143,7 @@ it('prefills a new reconsideration without submitting, then creates a new decisi
   fireEvent.change(screen.getByLabelText(/상황 한 줄/), { target: { value: '비가 오기 시작했어요' } });
   expect(value(readHomeDraft())).toMatchObject({ sourceId: frozen.id, note: '비가 오기 시작했어요' });
   await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+  await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
   expect(api.decide).toHaveBeenCalledExactlyOnceWith({
     a: frozen.a, b: frozen.b, note: '중요한 기준: 내 만족\n비가 오기 시작했어요',
   });
@@ -158,6 +159,7 @@ it('removes the submitted draft after success while keeping another local reflec
   fillDecision();
   expect(value(readHomeDraft())).toMatchObject({ a: '커피', b: '차', note: '지금 입력 중인 상황' });
   await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+  await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
   await screen.findByRole('heading', { name: '새 결정 결과 new-decision' });
   expect(value(readHomeDraft())).toBeNull();
   expect(value(readReflectionDraft('other-poll', 'a'))?.note).toBe('회고 입력 중');
@@ -170,6 +172,7 @@ it('keeps the draft and entered text after request failure without retrying auto
   const first = openHome();
   fillDecision('실패해도 남아야 할 내용');
   await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+  await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('최근 결정');
   expect(screen.getByLabelText(/상황 한 줄/)).toHaveValue('실패해도 남아야 할 내용');
   expect(value(readHomeDraft())?.note).toBe('실패해도 남아야 할 내용');
@@ -193,6 +196,7 @@ it('reports unavailable storage honestly but still allows an explicit decision r
   act(() => window.dispatchEvent(unload));
   expect(unload.defaultPrevented).toBe(true);
   await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+  await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
   expect(api.decide).toHaveBeenCalledExactlyOnceWith({ a: '커피', b: '차', note: '현재 화면의 입력' });
   expect(await screen.findByRole('heading', { name: '새 결정 결과 new-decision' })).toBeInTheDocument();
   expect(screen.getByText('초안 정리 확인 필요')).toBeInTheDocument();
@@ -296,6 +300,7 @@ it('respects autosave opt-out and warns before leaving while retaining explicit 
   act(() => window.dispatchEvent(unload));
   expect(unload.defaultPrevented).toBe(true);
   await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+  await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
   await waitFor(() => expect(api.decide).toHaveBeenCalledTimes(1));
   expect(await screen.findByRole('heading', { name: '새 결정 결과 new-decision' })).toBeInTheDocument();
   expect(value(readHomeDraft())).toBeNull();
