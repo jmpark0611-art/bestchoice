@@ -41,4 +41,17 @@ begin
 end
 $worker$;
 revoke all on function genie_ops.complete_deletion(uuid) from public, anon, authenticated;
+
+-- Deliberately read-only: never creates a request, guest or status.
+-- Keep receipt retrieval possible for an authenticated original owner after
+-- Genie operations are revoked, without exposing held or deleted decisions.
+create function genie_ops.get_deletion_receipt(p_receipt uuid)
+returns table (request_id uuid, status text)
+language sql stable security invoker set search_path=''
+as $receipt$
+  select r.request_id, r.status from genie_ops.requests r
+    where r.request_id=p_receipt and r.user_id=(select auth.uid())
+$receipt$;
+revoke all on function genie_ops.get_deletion_receipt(uuid) from public, anon, authenticated;
+grant execute on function genie_ops.get_deletion_receipt(uuid) to authenticated;
 commit;
