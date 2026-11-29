@@ -1,0 +1,74 @@
+name: Genie iOS consent simulator
+on:
+  push:
+    branches: [ci/genie-ios-consent-sim-20261129]
+    paths: ['.github/workflows/genie-ios-consent-sim.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: macos-26
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d0f374ae6a84adc517c973080474b4a72cac3df5
+          persist-credentials: false
+          path: release-tools
+          sparse-checkout: ci/genie-ios
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build the app without signing or a real backend
+        working-directory: web
+        run: |
+          test "$(git rev-parse HEAD^)" = 4e62b6b897dc91309b13a591dbf523d3e7f82412
+          npm ci --no-audit --no-fund
+          npm run native:preview
+          grep -rFq 'https://genie-test.invalid' dist/assets
+          node "$GITHUB_WORKSPACE/release-tools/ci/genie-ios/prepare.mjs" "$PWD" 3
+          node ../ci/genie-consent-sim/inject.mjs
+          npx --no-install cap sync ios
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/genie-build" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Verify consent in the iPhone WebView with synthetic requests
+        run: |
+          APP="$RUNNER_TEMP/genie-build/Build/Products/Release-iphonesimulator/App.app"
+          BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          test "$BUNDLE" = com.jmpark0611.genie
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = 3
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/genie-devices.json"
+          UDID="$(node -e '
+            const devices = require(process.argv[1]).devices;
+            const phone = Object.entries(devices).filter(([runtime]) => runtime.includes(".iOS-26-"))
+              .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }))
+              .flatMap(([, list]) => list).find(device => device.isAvailable && device.name === "iPhone 17 Pro");
+            if (!phone) throw new Error("iPhone 17 Pro simulator missing");
+            console.log(phone.udid);
+          ' "$RUNNER_TEMP/genie-devices.json")"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" "$BUNDLE" -AppleLanguages '(ko)' -AppleLocale ko_KR
+          DATA="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)"
+          RESULT="$DATA/tmp/genie-consent-probe.json"
+          for i in {1..50}; do
+            if test -f "$RESULT"; then break; fi
+            sleep 1
+          done
+          if ! test -s "$RESULT"; then
+            echo "::error::The iPhone app did not produce a consent test result"
+            exit 1
+          fi
+          node -e '
+            const r = require(process.argv[1]);
+            console.log(JSON.stringify(r));
+            if (r.status !== "pass" || r.checks.length !== 8) process.exit(1);
+          ' "$RESULT"
