@@ -12,6 +12,7 @@ on:
       - '.github/workflows/genie-deletion-e2e.yml'
       - 'web/qa/genie-deletion-e2e/**'
       - 'web/qa/local-stack-fixture/*.sql'
+      - 'web/src/**'
 
 permissions:
   contents: read
@@ -87,7 +88,8 @@ jobs:
           $Q -c "set genie.allow_local_reporting_proposal='on'" -f $F/vs-report-result.proposal.sql
           $Q -c "set genie.allow_local_question_safety_proposal='on'" -f $F/vs-question-safety.proposal.sql
           $Q -c "set genie.allow_local_guest_delete_proposal='on'" -f $F/genie-deletion-intake.proposal.sql \
-             -f $F/genie-deletion-worker.proposal.sql -f web/qa/genie-deletion-e2e/genie-deletion-guard.proposal.sql
+             -f $F/genie-deletion-worker.proposal.sql -f web/qa/genie-deletion-e2e/genie-deletion-guard.proposal.sql \
+             -f web/qa/genie-deletion-e2e/genie-deletion-processor.proposal.sql
           # Expose genie_ops to PostgREST only now that it exists (in-database config, local stack only).
           $Q -c "alter role authenticator set pgrst.db_schemas = 'public,graphql_public,genie_ops'" \
              -c "notify pgrst, 'reload config'" -c "notify pgrst, 'reload schema'"
@@ -102,6 +104,41 @@ jobs:
         env:
           GENIE_E2E_OUT: ${{ runner.temp }}/genie-deletion-e2e.json
         run: node qa/genie-deletion-e2e/run.mjs
+
+      - name: Build the app bundle against the local stack (deletion flag on) and serve it
+        working-directory: web
+        run: |
+          set -euo pipefail
+          env -u GENIE_E2E_DB_URL VITE_SUPABASE_URL="$GENIE_E2E_API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$GENIE_E2E_ANON_KEY" \
+            VITE_GENIE_GUEST_DELETION=on npm run build
+          grep -l "127.0.0.1:54321" dist/assets/*.js >/dev/null
+          (npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &)
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          curl -fs http://127.0.0.1:4173/ >/dev/null
+          echo "GENIE_E2E_APP_URL=http://127.0.0.1:4173" >> "$GITHUB_ENV"
+
+      - name: Browser run of the app (consent, recommendation, share, vote, block, deletion in the app)
+        working-directory: web
+        env:
+          GENIE_E2E_SHOTS: ${{ runner.temp }}/genie-ui-shots
+          GENIE_E2E_OUT: ${{ runner.temp }}/genie-ui-e2e.json
+        run: |
+          set -euo pipefail
+          npm i --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium >/dev/null
+          node qa/genie-deletion-e2e/ui.mjs
+
+      - name: Keep screenshots and reports (3 days)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: genie-deletion-e2e-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/genie-ui-shots
+            ${{ runner.temp }}/genie-ui-e2e.json
+            ${{ runner.temp }}/genie-deletion-e2e.json
+          retention-days: 3
+          if-no-files-found: ignore
 
       - name: Stop and remove the throwaway stack
         if: always()
