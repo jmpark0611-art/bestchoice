@@ -124,7 +124,7 @@ jobs:
           GENIE_E2E_OUT: ${{ runner.temp }}/genie-ui-e2e.json
         run: |
           set -euo pipefail
-          npm i --no-save --no-audit --no-fund playwright@1.56.1
+          npm i --no-save --no-audit --no-fund pg@8.16.3 playwright@1.56.1
           npx playwright install --with-deps chromium >/dev/null
           node qa/genie-deletion-e2e/ui.mjs
 
