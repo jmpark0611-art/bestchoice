@@ -13,6 +13,7 @@ on:
       - 'web/qa/genie-deletion-e2e/**'
       - 'web/qa/local-stack-fixture/*.sql'
       - 'web/src/**'
+      - 'supabase/release-prep/genie-guest-deletion/**'
 
 permissions:
   contents: read
@@ -80,19 +81,16 @@ jobs:
           { echo "GENIE_E2E_API_URL=$API"; echo "GENIE_E2E_ANON_KEY=$ANON"; echo "GENIE_E2E_DB_URL=$DBURL"; } >> "$GITHUB_ENV"
           echo "API $API"
 
-      - name: Apply LOCAL proposals (reporting, question safety, deletion intake/worker/guard)
+      - name: Apply reporting/question-safety proposals and the production deletion migration
         run: |
           set -euo pipefail
           F=web/qa/local-stack-fixture
           Q="psql $GENIE_E2E_DB_URL -v ON_ERROR_STOP=1 -q"
           $Q -c "set genie.allow_local_reporting_proposal='on'" -f $F/vs-report-result.proposal.sql
           $Q -c "set genie.allow_local_question_safety_proposal='on'" -f $F/vs-question-safety.proposal.sql
-          $Q -c "set genie.allow_local_guest_delete_proposal='on'" -f $F/genie-deletion-intake.proposal.sql \
-             -f $F/genie-deletion-worker.proposal.sql -f web/qa/genie-deletion-e2e/genie-deletion-guard.proposal.sql \
-             -f web/qa/genie-deletion-e2e/genie-deletion-processor.proposal.sql
-          # Expose genie_ops to PostgREST only now that it exists (in-database config, local stack only).
-          $Q -c "alter role authenticator set pgrst.db_schemas = 'public,graphql_public,genie_ops'" \
-             -c "notify pgrst, 'reload config'" -c "notify pgrst, 'reload schema'"
+          # The exact production migration (not the local proposals), then reload PostgREST's schema cache.
+          $Q -1 -f supabase/release-prep/genie-guest-deletion/migration.sql
+          $Q -c "notify pgrst, 'reload schema'"
           sleep 5
 
       - name: Install web dependencies (+ pg for the worker connection)

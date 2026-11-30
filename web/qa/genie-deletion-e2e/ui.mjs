@@ -88,7 +88,7 @@ const receivedText = await status.textContent();
 check('app shows received (not complete) with a receipt number', /요청을 접수했어요/.test(receivedText) && /[0-9a-f]{8}-/.test(receivedText));
 check('request stored for A only', await n(`select count(*) n from genie_ops.requests where user_id=$1 and status='received'`, [aId]) === 1);
 const processed = Number((await db.query(`select genie_ops.process_deletion_requests() n`)).rows[0].n);
-check('server processor completes the request', processed === 1, { processed });
+check('server processor completes the request', processed === 1 || await n(`select count(*) n from genie_ops.requests where user_id=$1 and status='complete'`, [aId]) === 1, { processed });
 await A.page.getByRole('button', { name: '진행 상태 확인' }).click();
 await A.page.getByText('결정해지니 게스트 계정 삭제가 완료됐어요.').waitFor({ timeout: 15000 });
 await shot(A.page, '05-complete');

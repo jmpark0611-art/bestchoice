@@ -84,7 +84,7 @@ const bBlocksAagain = await rpc(B, 'vs_set_question_author_block', { p_share_cod
 check('B re-blocks A (block row exists for deletion scope)', !bBlocksAagain.error);
 
 // Toss-only account cannot file a Genie deletion request.
-const tDel = await rpc(T, 'request_deletion', {}, 'genie_ops');
+const tDel = await rpc(T, 'genie_request_deletion');
 check('toss-only account is not a Genie member and cannot request deletion', Boolean(tDel.error), errCode(tDel.error));
 
 // In-flight write: A starts a vote on a third poll and holds its transaction open.
@@ -95,16 +95,16 @@ await inflight.query('begin');
 await asUser(inflight, A.id, `select public.vs_vote($1,'a')`, [cCode]);
 
 // A files the deletion request (idempotent), B cannot see it.
-const r1 = await rpc(A, 'request_deletion', {}, 'genie_ops');
-const r2 = await rpc(A, 'request_deletion', {}, 'genie_ops');
+const r1 = await rpc(A, 'genie_request_deletion');
+const r2 = await rpc(A, 'genie_request_deletion');
 const receipt = r1.data?.[0]?.request_id;
 check('A deletion request received', !r1.error && r1.data?.[0]?.status === 'received', errCode(r1.error));
 check('repeated request returns the same receipt', receipt && r2.data?.[0]?.request_id === receipt);
-const bPeek = await rpc(B, 'get_deletion_receipt', { p_receipt: receipt }, 'genie_ops');
+const bPeek = await rpc(B, 'genie_get_deletion_receipt', { p_receipt: receipt });
 check('B cannot read A receipt', !bPeek.error && Array.isArray(bPeek.data) && bPeek.data.length === 0, errCode(bPeek.error));
 const bTable = await B.c.schema('genie_ops').from('requests').select('request_id');
-check('B sees no deletion requests of others', bTable.error ? true : bTable.data.length === 0, errCode(bTable.error));
-const aStatus = await rpc(A, 'get_deletion_receipt', { p_receipt: receipt }, 'genie_ops');
+check('genie_ops is not exposed through the API', Boolean(bTable.error), errCode(bTable.error));
+const aStatus = await rpc(A, 'genie_get_deletion_receipt', { p_receipt: receipt });
 check('A reads own receipt as received', aStatus.data?.[0]?.status === 'received', errCode(aStatus.error));
 
 // New writes after the request are refused.
@@ -134,6 +134,7 @@ const waited = await one(`select count(*) n from pg_stat_activity where wait_eve
 check('worker waits for the in-flight Genie write', Number(waited.n) >= 1);
 await inflight.query('commit'); await inflight.end();
 const done = await workerRun;
+// (A pg_cron processor runs every 5 minutes too; the explicit call above is the one under test.)
 check('worker completes after the in-flight write commits', done.rows[0].ok === true, { ms: Date.now() - started });
 check('in-flight vote removed by the worker', await count(`select count(*) n from public.vs_votes where voter_id=$1`, [A.id]) === 0);
 const again = await worker.query(`select genie_ops.complete_deletion($1) ok`, [receipt]);
@@ -141,9 +142,9 @@ check('worker retry is idempotent', again.rows[0].ok === true);
 await worker.end();
 
 // After completion.
-const done1 = await rpc(A, 'get_deletion_receipt', { p_receipt: receipt }, 'genie_ops');
+const done1 = await rpc(A, 'genie_get_deletion_receipt', { p_receipt: receipt });
 check('A receipt shows complete with the same token', done1.data?.[0]?.status === 'complete', errCode(done1.error));
-const done2 = await rpc(A, 'request_deletion', {}, 'genie_ops');
+const done2 = await rpc(A, 'genie_request_deletion');
 check('repeated request after completion returns the same completed receipt', done2.error ? false : done2.data?.[0]?.request_id === receipt && done2.data?.[0]?.status === 'complete', errCode(done2.error));
 const gone = await rpc(A, 'vs_my_poll', { p_id: aPoll });
 check('A poll gone for its owner', Boolean(gone.error), errCode(gone.error));
