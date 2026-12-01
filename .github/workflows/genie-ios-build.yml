@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_SHA: 619a5fdc48b7ff6a49dfcc37ebab354330083c82
+  SOURCE_SHA: cf72b1de6b46d35e7bbae9bc13bf22de81b20ceb
   ICON_SVG_SHA256: 40da87a9c53a174430cebde4bc658bb1143514e953db94eb8384eb14509d28f9
   BUNDLE_ID: com.jmpark0611.genie
 
@@ -88,6 +88,8 @@ jobs:
           if (!published.ok) { console.error('CONFIG_FAIL ' + published.code); process.exit(1); }
           const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITE_') && !k.startsWith('GENIE_')));
           for (const k of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_PUBLIC_APP_URL']) env[k] = published.env[k];
+          // Build 3+: in-app guest deletion (production has the genie_* deletion RPCs since 20261201035229).
+          env.VITE_GENIE_GUEST_DELETION = 'on';
           const r = spawnSync('npm', ['run', 'build'], { env, stdio: 'inherit' });
           if (r.status !== 0) process.exit(1);
           const evidence = { ...published.evidence };
@@ -215,6 +217,11 @@ jobs:
         if: env.HAS_SIGNING == 'true'
         run: |
           set -euo pipefail
+          # Build 3+: the bundled web app must contain the consent dialog and the enabled deletion call.
+          JS=$(unzip -p "$OUT/genie-ios-1.0-release.ipa" 'Payload/App.app/public/assets/*.js')
+          printf '%s' "$JS" | grep -q 'genie_request_deletion' || { echo "::error::deletion RPC missing from bundle"; exit 1; }
+          printf '%s' "$JS" | grep -q 'OpenAI에 보낼까요?' || { echo "::error::consent dialog missing from bundle"; exit 1; }
+          echo "bundle contains consent dialog and guest deletion call"
           node ci/genie-ios/verify.mjs "$OUT/genie-ios-1.0-release.ipa" "$OUT/genie-ios-1.0-verification.json" \
             "$OUT/asc-plan.json" "$BUILD_NUMBER" "$TEAM_ID" "$CERT_SHA1"
           ( cd "$OUT" && shasum -a 256 genie-ios-1.0-release.ipa genie-ios-1.0-release.xcarchive.zip | tee SHA256SUMS )
