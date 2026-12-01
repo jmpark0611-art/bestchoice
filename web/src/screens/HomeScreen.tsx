@@ -13,6 +13,12 @@ import { readReconsiderState, type ReconsiderInput } from '../lib/decisionRecons
 
 export const OPTION_MAX = 20;
 export const NOTE_MAX = DECISION_NOTE_MAX;
+type DecisionAttempt = Readonly<{
+  payload: Readonly<Parameters<typeof decide>[0]>;
+  criterionLabel: string | null;
+  situation: string;
+  quickMode: boolean;
+}>;
 const EXAMPLES: [string, string][] = [
   ['짜장면', '짬뽕'],
   ['이직한다', '남는다'],
@@ -29,6 +35,12 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
   const navigate = useNavigate();
   const active = useRef(true);
   const submitting = useRef(false);
+  const attemptRef = useRef<DecisionAttempt | null>(null);
+  const [attempt, setAttempt] = useState<DecisionAttempt | null>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const acceptButton = useRef<HTMLButtonElement>(null);
+  const restoreSubmitFocus = useRef(false);
   useEffect(() => {
     active.current = true;
     return () => { active.current = false; };
@@ -162,6 +174,14 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
     void loadRecent();
   }, [loadRecent]);
 
+  useEffect(() => {
+    if (attempt) cancelButton.current?.focus();
+    else if (restoreSubmitFocus.current) {
+      restoreSubmitFocus.current = false;
+      submitButton.current?.focus();
+    }
+  }, [attempt]);
+
   const ready = a.trim().length > 0 && b.trim().length > 0;
   const composed = composeNote({ note, criterion, quickMode });
   const savedLabel = DECISION_CRITERIA.find((item) => item.id === savedCriterion)?.label;
@@ -187,14 +207,42 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
     setPreferenceNotice('기본 기준을 지웠어요. 필요할 때 다시 고를 수 있어요.');
   };
 
-  const submit = async () => {
-    if (submitting.current || !ready || !composed.isValid) return;
-    if (a.trim() === b.trim()) return setError(errorMessage('SAME_OPTIONS'));
+  const requestConsent = () => {
+    if (submitting.current || attemptRef.current) return;
+    const input = formRef.current;
+    const a = input.a.trim(), b = input.b.trim();
+    const context = composeNote(input);
+    if (!a || !b || !context.isValid) return;
+    if (a === b) return setError(errorMessage('SAME_OPTIONS'));
+    const next: DecisionAttempt = Object.freeze({
+      payload: Object.freeze({ a, b, note: context.note }),
+      criterionLabel: input.criterion === 'none' ? null
+        : DECISION_CRITERIA.find((item) => item.id === input.criterion)?.label ?? null,
+      situation: input.quickMode ? '' : input.note.trim(),
+      quickMode: input.quickMode,
+    });
+    attemptRef.current = next;
+    setAttempt(next);
+    setError(null);
+  };
+
+  const cancelConsent = (displayed: DecisionAttempt) => {
+    if (attemptRef.current !== displayed || submitting.current) return;
+    attemptRef.current = null;
+    restoreSubmitFocus.current = true;
+    setAttempt(null);
+  };
+
+  const acceptConsent = async (displayed: DecisionAttempt) => {
+    if (attemptRef.current !== displayed || submitting.current || !active.current) return;
+    // Consume before async work or rerender so duplicate taps cannot replay consent.
     submitting.current = true;
+    attemptRef.current = null;
+    setAttempt(null);
     setBusy(true);
     setError(null);
     try {
-      const result = await decide({ a: a.trim(), b: b.trim(), note: composed.note });
+      const result = await decide(displayed.payload);
       if (!active.current) return;
       if (result.kind === 'crisis') setCrisis(true);
       else {
@@ -228,6 +276,39 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
       {reconsideration && <p className="small">이전 초안을 버리면 선택한 결정의 조건을 불러와 다시 비교할 수 있어요.</p>}
       <Link to="/history">결정 기록 전체 보기</Link>
       <Link to="/about">초안 저장 설정</Link>
+    </Screen>;
+  }
+
+  if (attempt) {
+    // Use a dedicated modal screen (without the form in the DOM) for older iOS WebViews too.
+    return <Screen>
+      <Brand />
+      <section className="consent-panel" role="dialog" aria-modal="true"
+        aria-labelledby="openai-consent-title" aria-describedby="openai-consent-purpose"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            cancelConsent(attempt);
+          } else if (event.key === 'Tab') {
+            event.preventDefault();
+            (event.target === cancelButton.current ? acceptButton : cancelButton).current?.focus();
+          }
+        }}>
+        <h1 id="openai-consent-title">OpenAI에 보낼까요?</h1>
+        <p id="openai-consent-purpose">이 결정을 추천하기 위해 아래 내용을 외부 AI 서비스 OpenAI에 보냅니다.</p>
+        <dl className="consent-fields">
+          <dt>선택지 A</dt><dd>{attempt.payload.a}</dd>
+          <dt>선택지 B</dt><dd>{attempt.payload.b}</dd>
+          {attempt.criterionLabel && <><dt>선택한 기준</dt><dd>{attempt.criterionLabel}</dd></>}
+          {attempt.situation && <><dt>입력한 상황</dt><dd>{attempt.situation}</dd></>}
+        </dl>
+        {attempt.quickMode && <p className="small">빠른 결정에서는 상황 설명을 보내지 않아요.</p>}
+        <p className="small">동의는 이번 요청에만 적용돼요. 취소하면 보내지 않고 입력한 내용을 그대로 유지해요.</p>
+        <div className="consent-actions">
+          <button ref={cancelButton} type="button" className="btn ghost" onClick={() => cancelConsent(attempt)}>취소</button>
+          <button ref={acceptButton} type="button" className="btn" onClick={() => void acceptConsent(attempt)}>동의하고 보내기</button>
+        </div>
+      </section>
     </Screen>;
   }
 
@@ -355,7 +436,7 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
       </div>}
       <Link to="/history">결정 기록 전체 보기</Link>
       <div className="grow" />
-      <button type="button" className="btn" disabled={!ready || !composed.isValid} onClick={submit}>
+      <button ref={submitButton} type="button" className="btn" disabled={!ready || !composed.isValid} onClick={requestConsent}>
         {quickMode ? '빠르게 결정하기' : '딱 정해줘'}
       </button>
       <p className="small">

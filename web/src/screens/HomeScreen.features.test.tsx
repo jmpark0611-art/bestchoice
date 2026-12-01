@@ -41,6 +41,7 @@ describe('HomeScreen criteria and quick decision', () => {
       await user.type(screen.getByLabelText(/상황 한 줄/), '오늘 저녁이에요');
       expect(screen.getByText('고른 기준은 AI에게 전달되고, 공유할 때 친구에게도 보여요.')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+      await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
       expect(api.decide).toHaveBeenCalledExactlyOnceWith({
         a: '짜장면', b: '짬뽕', note: `중요한 기준: ${label}\n오늘 저녁이에요`,
       });
@@ -71,6 +72,7 @@ describe('HomeScreen criteria and quick decision', () => {
     expect(screen.getByText('기준과 상황을 합쳐 60/60자')).toBeInTheDocument();
     expect(submit).toBeEnabled();
     await user.click(submit);
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith({ a: '짜장면', b: '짬뽕', note: prefix + fitting });
   });
 
@@ -90,6 +92,7 @@ describe('HomeScreen criteria and quick decision', () => {
     expect(note).toHaveValue(raw);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith({ a: '짜장면', b: '짬뽕', note: raw.trim() });
   });
 
@@ -112,6 +115,7 @@ describe('HomeScreen criteria and quick decision', () => {
     expect(screen.getByRole('button', { name: '딱 정해줘' })).toBeDisabled();
     await user.click(toggle);
     await user.click(screen.getByRole('button', { name: '빠르게 결정하기' }));
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith({ a: '짜장면', b: '짬뽕', note: '중요한 기준: 시간 절약' });
   });
 
@@ -122,6 +126,7 @@ describe('HomeScreen criteria and quick decision', () => {
     await user.type(screen.getByLabelText(/상황 한 줄/), '이번에는 생략할 상황');
     await user.click(screen.getByRole('button', { name: /^빠른 결정$/ }));
     await user.click(screen.getByRole('button', { name: '빠르게 결정하기' }));
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith({ a: '짜장면', b: '짬뽕', note: '' });
   });
 });
@@ -154,6 +159,7 @@ describe('HomeScreen explicit default criterion', () => {
     expect(screen.getByText('이 기기의 기본 기준: 편리함')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '짜장면 vs 짬뽕' }));
     await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith({ a: '짜장면', b: '짬뽕', note: '중요한 기준: 편리함' });
   });
 
@@ -189,6 +195,7 @@ describe('HomeScreen explicit default criterion', () => {
     expect(screen.queryByText(/이 기기의 기본 기준:/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '짜장면 vs 짬뽕' }));
     await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith({ a: '짜장면', b: '짬뽕', note: '중요한 기준: 내 만족' });
     expect(await screen.findByRole('heading', { name: '결정 결과' })).toBeInTheDocument();
   });

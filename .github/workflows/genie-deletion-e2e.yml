@@ -1,0 +1,147 @@
+name: Genie guest deletion E2E (disposable local Supabase)
+
+# Owner-approved (2026-11-29): new isolated check on handoff/genie-ios only.
+# Starts a throwaway local Supabase (Auth, PostgREST, Postgres) on the runner, applies the repo migrations
+# plus the LOCAL proposals (reporting, question safety, deletion intake/worker/guard), then runs two real
+# anonymous guests through share -> vote -> report/block -> deletion request -> worker -> receipt.
+# No hosted project, no production keys, no model calls, no store/signing inputs. Stack is stopped at the end.
+on:
+  push:
+    branches: [handoff/genie-ios]
+    paths:
+      - '.github/workflows/genie-deletion-e2e.yml'
+      - 'web/qa/genie-deletion-e2e/**'
+      - 'web/qa/local-stack-fixture/*.sql'
+      - 'web/src/**'
+      - 'supabase/release-prep/genie-guest-deletion/**'
+      - 'supabase/migrations/*_genie_guest_deletion.sql'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: genie-deletion-e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    if: github.repository == 'jmpark0611-art/bestchoice' && github.ref == 'refs/heads/handoff/genie-ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CLI_URL: https://github.com/supabase/cli/releases/download/v3.2.0/supabase_3.2.0_linux_amd64.tar.gz
+      CLI_SHA256: fb88b175a817563505be02c60872060bcb8d5c869a1aa5656eaeb085d4a2f1e4
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.22.3'
+
+      - name: Install pinned Supabase CLI 3.2.0
+        run: |
+          set -euo pipefail
+          echo "STACK=$RUNNER_TEMP/genie-e2e" >> "$GITHUB_ENV"
+          curl -fsSL "$CLI_URL" -o "$RUNNER_TEMP/cli.tgz"
+          echo "$CLI_SHA256  $RUNNER_TEMP/cli.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/cli" && tar -xzf "$RUNNER_TEMP/cli.tgz" -C "$RUNNER_TEMP/cli" supabase
+          echo "$RUNNER_TEMP/cli" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/cli/supabase" --version
+
+      - name: Throwaway project with the repo migrations
+        env:
+          SUPABASE_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p "$STACK" && cd "$STACK"
+          supabase init --force >/dev/null
+          mkdir -p supabase/migrations
+          cp "$GITHUB_WORKSPACE"/supabase/migrations/*.sql supabase/migrations/
+          # Applied after the reporting proposals (it depends on them), not by supabase start.
+          rm supabase/migrations/*_genie_guest_deletion.sql
+          sed -i 's/^project_id = .*/project_id = "genie-deletion-e2e"/' supabase/config.toml
+          sed -i 's/^enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' supabase/config.toml
+          grep -n '^enable_anonymous_sign_ins = true' supabase/config.toml
+          ls supabase/migrations
+
+      - name: Start local Auth, PostgREST and Postgres only
+        env:
+          SUPABASE_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          cd "$STACK"
+          supabase start -x studio,imgproxy,mailpit,storage-api,realtime,logflare,vector,supavisor,edge-runtime,postgres-meta
+          supabase status -o env > "$RUNNER_TEMP/stack.env"
+          API=$(grep '^API_URL=' "$RUNNER_TEMP/stack.env" | cut -d= -f2- | tr -d '"')
+          ANON=$(grep '^ANON_KEY=' "$RUNNER_TEMP/stack.env" | cut -d= -f2- | tr -d '"')
+          DBURL=$(grep '^DB_URL=' "$RUNNER_TEMP/stack.env" | cut -d= -f2- | tr -d '"')
+          echo "::add-mask::$ANON"
+          rm -f "$RUNNER_TEMP/stack.env"
+          { echo "GENIE_E2E_API_URL=$API"; echo "GENIE_E2E_ANON_KEY=$ANON"; echo "GENIE_E2E_DB_URL=$DBURL"; } >> "$GITHUB_ENV"
+          echo "API $API"
+
+      - name: Apply reporting/question-safety proposals and the production deletion migration
+        run: |
+          set -euo pipefail
+          F=web/qa/local-stack-fixture
+          Q="psql $GENIE_E2E_DB_URL -v ON_ERROR_STOP=1 -q"
+          $Q -c "set genie.allow_local_reporting_proposal='on'" -f $F/vs-report-result.proposal.sql
+          $Q -c "set genie.allow_local_question_safety_proposal='on'" -f $F/vs-question-safety.proposal.sql
+          # The exact production migration (not the local proposals), then reload PostgREST's schema cache.
+          $Q -1 -f supabase/migrations/20261201035229_genie_guest_deletion.sql
+          $Q -c "notify pgrst, 'reload schema'"
+          sleep 5
+
+      - name: Install web dependencies (+ pg for the worker connection)
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund pg@8.16.3
+
+      - name: Two guests through share, vote, report, block, deletion and receipt
+        working-directory: web
+        env:
+          GENIE_E2E_OUT: ${{ runner.temp }}/genie-deletion-e2e.json
+        run: node qa/genie-deletion-e2e/run.mjs
+
+      - name: Build the app bundle against the local stack (deletion flag on) and serve it
+        working-directory: web
+        run: |
+          set -euo pipefail
+          env -u GENIE_E2E_DB_URL VITE_SUPABASE_URL="$GENIE_E2E_API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$GENIE_E2E_ANON_KEY" \
+            VITE_GENIE_GUEST_DELETION=on npm run build
+          grep -l "127.0.0.1:54321" dist/assets/*.js >/dev/null
+          (npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &)
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          curl -fs http://127.0.0.1:4173/ >/dev/null
+          echo "GENIE_E2E_APP_URL=http://127.0.0.1:4173" >> "$GITHUB_ENV"
+
+      - name: Browser run of the app (consent, recommendation, share, vote, block, deletion in the app)
+        working-directory: web
+        env:
+          GENIE_E2E_SHOTS: ${{ runner.temp }}/genie-ui-shots
+          GENIE_E2E_OUT: ${{ runner.temp }}/genie-ui-e2e.json
+        run: |
+          set -euo pipefail
+          npm i --no-save --no-audit --no-fund pg@8.16.3 playwright@1.56.1
+          npx playwright install --with-deps chromium >/dev/null
+          node qa/genie-deletion-e2e/ui.mjs
+
+      - name: Keep screenshots and reports (3 days)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: genie-deletion-e2e-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/genie-ui-shots
+            ${{ runner.temp }}/genie-ui-e2e.json
+            ${{ runner.temp }}/genie-deletion-e2e.json
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Stop and remove the throwaway stack
+        if: always()
+        run: |
+          cd "$STACK" 2>/dev/null && supabase stop --no-backup || true
