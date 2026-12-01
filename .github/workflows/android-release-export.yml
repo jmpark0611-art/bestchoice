@@ -76,7 +76,7 @@ jobs:
       - name: Check the bundled app has the consent dialog and the guest deletion call
         run: |
           set -euo pipefail
-          AAB=$(find "$GENIE_EXPORT_DIR" -maxdepth 2 -name '*.aab' | head -1)
+          AAB=$(find "$GENIE_EXPORT_DIR" -name '*.aab' | head -1)
           test -n "$AAB"
           JS=$(unzip -p "$AAB" 'base/assets/public/assets/*.js')
           printf '%s' "$JS" | grep -q 'genie_request_deletion' || { echo "::error::deletion RPC missing"; exit 1; }
