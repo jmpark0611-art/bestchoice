@@ -14,6 +14,7 @@ on:
       - 'web/qa/local-stack-fixture/*.sql'
       - 'web/src/**'
       - 'supabase/release-prep/genie-guest-deletion/**'
+      - 'supabase/migrations/*_genie_guest_deletion.sql'
 
 permissions:
   contents: read
@@ -60,6 +61,8 @@ jobs:
           supabase init --force >/dev/null
           mkdir -p supabase/migrations
           cp "$GITHUB_WORKSPACE"/supabase/migrations/*.sql supabase/migrations/
+          # Applied after the reporting proposals (it depends on them), not by supabase start.
+          rm supabase/migrations/*_genie_guest_deletion.sql
           sed -i 's/^project_id = .*/project_id = "genie-deletion-e2e"/' supabase/config.toml
           sed -i 's/^enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' supabase/config.toml
           grep -n '^enable_anonymous_sign_ins = true' supabase/config.toml
@@ -89,7 +92,7 @@ jobs:
           $Q -c "set genie.allow_local_reporting_proposal='on'" -f $F/vs-report-result.proposal.sql
           $Q -c "set genie.allow_local_question_safety_proposal='on'" -f $F/vs-question-safety.proposal.sql
           # The exact production migration (not the local proposals), then reload PostgREST's schema cache.
-          $Q -1 -f supabase/release-prep/genie-guest-deletion/migration.sql
+          $Q -1 -f supabase/migrations/20261201035229_genie_guest_deletion.sql
           $Q -c "notify pgrst, 'reload schema'"
           sleep 5
 
