@@ -1,4 +1,5 @@
 name: Genie Android unsigned candidate export
+# Android release candidate export: owner signs the unsigned AAB locally with the existing upload key.
 
 # A single short-lived unsigned export from the approved PUBLIC repository.
 # No signing secrets, backend interaction, cache, deployment or store submission.
