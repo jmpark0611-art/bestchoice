@@ -197,7 +197,9 @@ async function buildWeb(output) {
   await build({ root: defaultRoot, configFile: path.join(defaultRoot, 'vite.config.ts'), envDir: false, mode: 'genie-android-release',
     define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(config.supabaseUrl),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(config.publishableKey),
-      'import.meta.env.VITE_PUBLIC_APP_URL': JSON.stringify(config.publicAppUrl) },
+      'import.meta.env.VITE_PUBLIC_APP_URL': JSON.stringify(config.publicAppUrl),
+      // Release builds target production, which has the guest deletion RPCs (20261201035229).
+      'import.meta.env.VITE_GENIE_GUEST_DELETION': JSON.stringify('on') },
     build: { outDir: output, emptyOutDir: false },
   });
 }

@@ -10,7 +10,7 @@ name: Genie Android unsigned candidate export
 on:
   push:
     branches:
-      - codex/genie-release-finalization-20261128
+      - ci/genie-android-build
     paths:
       - '.github/workflows/android-release-export.yml'
 
@@ -26,7 +26,7 @@ jobs:
     if: >-
       github.repository == 'jmpark0611-art/bestchoice' &&
       github.event.repository.private == false &&
-      github.ref == 'refs/heads/codex/genie-release-finalization-20261128'
+      github.ref == 'refs/heads/ci/genie-android-build'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     defaults:
@@ -72,6 +72,15 @@ jobs:
             '## Unsigned Android candidate\n\nVerified selected public configuration. Private signing key remains local. The following preparation receipt is unchanged by artifact delivery.\n\n```json\n'
             + JSON.stringify(result.receipt, null, 2) + '\n```\n');
           JS
+      - name: Check the bundled app has the consent dialog and the guest deletion call
+        run: |
+          set -euo pipefail
+          AAB=$(find "$GENIE_EXPORT_DIR" -maxdepth 2 -name '*.aab' | head -1)
+          test -n "$AAB"
+          JS=$(unzip -p "$AAB" 'base/assets/public/assets/*.js')
+          printf '%s' "$JS" | grep -q 'genie_request_deletion' || { echo "::error::deletion RPC missing"; exit 1; }
+          printf '%s' "$JS" | grep -q 'OpenAI에 보낼까요?' || { echo "::error::consent dialog missing"; exit 1; }
+          echo "AAB bundle contains consent dialog and guest deletion call"
       - name: Retain exactly this unsigned export for one day
         id: export
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
