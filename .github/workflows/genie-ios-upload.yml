@@ -1,7 +1,8 @@
 name: Genie iOS upload to App Store Connect
 
 # Owner-approved: upload an already verified IPA to App Store Connect (build 2: run 45973677528, 2026-11-28;
-# build 3: run 46571858896, 2026-12-01 — consent dialog + in-app guest deletion).
+# build 3: run 46571858896, 2026-12-01 — consent dialog + in-app guest deletion;
+# build 4: run 46644467071, 2026-12-01 — in-app legal text matches the deletion request).
 # No rebuild, no review submission, no tester invites, no app metadata changes.
 # Runs once when this workflow file is pushed to ci/genie-ios-upload.
 on:
@@ -18,9 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUILD_RUN_ID: '46571858896'
-  ARTIFACT_NAME: genie-ios-1.0-release-46571858896
-  IPA_SHA256: f4625471f857254f6ee832c2f82a7acad562e47583d68fd16cd1a37cebd19223
+  BUILD_RUN_ID: '46644467071'
+  ARTIFACT_NAME: genie-ios-1.0-release-46644467071
+  IPA_SHA256: a2159af68426b7a668c8ea1511c8897afa6b9ca34743e08a645ee8fb660899bb
 
 jobs:
   upload:
@@ -45,7 +46,7 @@ jobs:
           set -euo pipefail
           ls -la ipa
           echo "$IPA_SHA256  ipa/genie-ios-1.0-release.ipa" | shasum -a 256 -c -
-          node -e "const v=require('./ipa/genie-ios-1.0-verification.json'); if(v.status!=='signed-app-store-ipa-verified-not-uploaded'||!Object.values(v.checks).every(Boolean)||v.app.build!=='3'||v.app.bundleId!=='com.jmpark0611.genie'){process.exit(1)} console.log(v.app.bundleId, v.app.version, v.app.build)"
+          node -e "const v=require('./ipa/genie-ios-1.0-verification.json'); if(v.status!=='signed-app-store-ipa-verified-not-uploaded'||!Object.values(v.checks).every(Boolean)||v.app.build!=='4'||v.app.bundleId!=='com.jmpark0611.genie'){process.exit(1)} console.log(v.app.bundleId, v.app.version, v.app.build)"
           XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
@@ -66,7 +67,7 @@ jobs:
           xcrun altool --validate-app -f ipa/genie-ios-1.0-release.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
           xcrun altool --upload-app -f ipa/genie-ios-1.0-release.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
           {
-            echo "## Genie iOS 1.0 (3) uploaded to App Store Connect"
+            echo "## Genie iOS 1.0 (4) uploaded to App Store Connect"
             echo "IPA sha256 $IPA_SHA256 from run $BUILD_RUN_ID. Not submitted for review."
           } >> "$GITHUB_STEP_SUMMARY"
 
