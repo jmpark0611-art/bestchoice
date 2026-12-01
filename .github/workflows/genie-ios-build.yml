@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_SHA: cf72b1de6b46d35e7bbae9bc13bf22de81b20ceb
+  SOURCE_SHA: c34f63a7bed1463f774973012bc3e6ba9064d1fa
   ICON_SVG_SHA256: 40da87a9c53a174430cebde4bc658bb1143514e953db94eb8384eb14509d28f9
   BUNDLE_ID: com.jmpark0611.genie
 
