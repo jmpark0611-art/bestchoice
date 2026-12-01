@@ -21,6 +21,12 @@ const db = new pg.Client({ connectionString: DB }); await db.connect();
 const n = async (sql, p = []) => Number((await db.query(sql, p)).rows[0].n);
 const sub = (auth) => JSON.parse(Buffer.from((auth ?? '').replace(/^Bearer /, '').split('.')[1] ?? '', 'base64url').toString() || '{}').sub;
 
+// In-app navigation (the app's own router), like tapping the link inside the app. A direct load of
+// /delete-data would hit the public web/public/delete-data.html policy page on a static server.
+const openInApp = async (page, route) => {
+  if (!page.url().startsWith(APP)) await page.goto(APP + '/');
+  await page.evaluate((r) => { history.pushState({}, '', r); dispatchEvent(new PopStateEvent('popstate')); }, route);
+};
 const browser = await chromium.launch();
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 const decideCalls = [];
@@ -78,7 +84,7 @@ await B.page.waitForTimeout(1500);
 check('B block of A stored', await n(`select count(*) n from genie_question_safety_private.author_blocks where author_id=$1`, [aId]) === 1);
 
 // Guest A: deletion request in the app
-await A.page.goto(APP + '/delete-data');
+await openInApp(A.page, '/delete-data');
 await A.page.getByRole('checkbox', { name: /결정해지니 게스트 계정 삭제를 요청할게요/ }).check();
 await A.page.getByRole('button', { name: '삭제 요청 보내기' }).click();
 const status = A.page.getByRole('status').filter({ hasText: '접수 번호' });
@@ -105,7 +111,7 @@ check('shared link no longer shows the question', !(await B.page.locator('button
 // Fresh visitor without a session: cannot file a request and no guest is created for it
 const usersBefore = await n(`select count(*) n from auth.users`);
 const C = await guestContext('C');
-await C.page.goto(APP + '/delete-data');
+await openInApp(C.page, '/delete-data');
 await C.page.getByRole('checkbox', { name: /결정해지니 게스트 계정 삭제를 요청할게요/ }).check();
 await C.page.getByRole('button', { name: '삭제 요청 보내기' }).click();
 await C.page.getByRole('alert').waitFor({ timeout: 15000 });
