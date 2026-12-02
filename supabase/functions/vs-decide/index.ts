@@ -5,7 +5,7 @@ import { z } from "npm:zod@3.25.76";
 
 // 브라우저 요청을 받을 주소. 배포 주소가 정해지면 여기에 추가한다(secret이 아니므로 코드에 둔다).
 // VS_ALLOWED_ORIGINS secret이 있으면 그 값이 우선한다.
-const DEFAULT_ORIGINS = ["http://localhost:5173", "http://localhost:4173"];
+const DEFAULT_ORIGINS = ["http://localhost:5173", "http://localhost:4173", "https://genie-web-rosy.vercel.app", "https://genie-web-jmpark0611-1816s-projects.vercel.app"];
 
 const requestSchema = z.object({
   a: z.string().trim().min(1).max(20),
@@ -126,9 +126,12 @@ Deno.serve(async (req) => {
   if (input.a === input.b) return reply(400, { error: "SAME_OPTIONS" });
   if (obviousCrisis(`${input.a} ${input.b} ${input.note}`)) return reply(200, { kind: "crisis" });
 
-  const claim = await db.rpc("vs_claim", { p_user: auth.user.id });
+  const claim = await db.rpc("vs_claim_for_ai", { p_user: auth.user.id });
   if (claim.error) {
     const message = claim.error.message ?? "";
+    if (claim.error.code === "42501" && message.includes("GENIE_DELETION_REQUESTED")) {
+      return reply(403, { error: "GENIE_DELETION_REQUESTED" });
+    }
     return reply(429, { error: message.includes("VS_LIMIT") ? "VS_LIMIT" : message.includes("VS_BUSY") ? "VS_BUSY" : "STORAGE_ERROR" });
   }
 
