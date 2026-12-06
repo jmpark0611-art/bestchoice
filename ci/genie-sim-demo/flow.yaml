@@ -96,7 +96,7 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - runFlow: pause.yaml
 - tapOn: "처음으로"
 - extendedWaitUntil:
-    visible: "딱 정해줘"
+    visible: "이거, 저거\\?"
     timeout: 15000
 # Settings / info, privacy policy, data deletion
 - scrollUntilVisible:
