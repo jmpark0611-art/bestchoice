@@ -106,6 +106,50 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
     visible: "신고 닫기"
     timeout: 10000
 - tapOn: "신고 닫기"
+# Friend's view: the shared vote link opens on the web (Safari, separate anonymous session)
+- scrollUntilVisible:
+    element: "친구에게 보낼 링크"
+    direction: UP
+    timeout: 30000
+    optional: true
+- copyTextFrom:
+    text: "https://genie-web-rosy\\.vercel\\.app/v/.*"
+- openLink: ${maestro.copiedText}
+- tapOn:
+    text: "Continue|계속|Not Now|나중에|닫기"
+    optional: true
+- extendedWaitUntil:
+    visible: "친구가 고민 중이에요.*"
+    timeout: 45000
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "질문 신고"
+    direction: DOWN
+    timeout: 30000
+    optional: true
+- tapOn: "질문 신고"
+- runFlow: pause.yaml
+- scroll
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "이 작성자 차단"
+    direction: DOWN
+    timeout: 30000
+    optional: true
+- extendedWaitUntil:
+    visible: "이 작성자 차단"
+    timeout: 10000
+- runFlow: pause.yaml
+- tapOn: "이 작성자 차단"
+- runFlow: pause.yaml
+- runFlow: pause.yaml
+- tapOn:
+    text: "취소|Cancel"
+    optional: true
+- runFlow: pause.yaml
+- launchApp:
+    stopApp: false
+- runFlow: pause.yaml
 # History
 - scrollUntilVisible:
     element: "결정 기록 보기"
@@ -158,5 +202,19 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - extendedWaitUntil:
     visible: "게스트 계정 삭제 요청"
     timeout: 10000
+- runFlow: pause.yaml
+- runFlow: pause.yaml
+# In-app guest account deletion request
+- scrollUntilVisible:
+    element: "삭제 요청 보내기"
+    direction: DOWN
+    timeout: 30000
+    optional: true
+- tapOn: ".*결정해지니 게스트 계정 삭제를 요청할게요\\."
+- runFlow: pause.yaml
+- tapOn: "삭제 요청 보내기"
+- extendedWaitUntil:
+    visible: "(요청을 접수했어요|삭제를 처리 중이에요|결정해지니 게스트 계정 삭제가 완료됐어요).*"
+    timeout: 30000
 - runFlow: pause.yaml
 - runFlow: pause.yaml
