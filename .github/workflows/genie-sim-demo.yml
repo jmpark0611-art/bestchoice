@@ -131,6 +131,10 @@ jobs:
           # Korean UI language for the simulator
           xcrun simctl spawn "$UDID" defaults write 'Apple Global Domain' AppleLanguages -array ko-KR en
           xcrun simctl spawn "$UDID" defaults write 'Apple Global Domain' AppleLocale -string ko_KR
+          # No keyboard onboarding popups ("Speed up your typing...")
+          xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true || true
+          xcrun simctl spawn "$UDID" defaults write com.apple.Preferences KeyboardContinuousPathEnabled -bool false || true
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           xcrun simctl install "$UDID" "$APP"
 
       - name: Warm up Maestro driver (before recording)

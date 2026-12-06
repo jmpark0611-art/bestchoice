@@ -8,11 +8,19 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - runFlow: pause.yaml
 # Option A / Option B
 - tapOn: "짜장면"
+- tapOn:
+    text: "Continue|계속"
+    optional: true
 - inputText: "짜장면"
+- tapOn:
+    text: "Continue|계속"
+    optional: true
 - tapOn: "짬뽕"
 - inputText: "짬뽕"
-- hideKeyboard:
+- tapOn:
+    text: "Continue|계속"
     optional: true
+- tapOn: "둘만 적으면 지니가 바로 골라줘요\\."
 - runFlow: pause.yaml
 # Criterion + one-line situation
 - scrollUntilVisible:
@@ -21,8 +29,10 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - tapOn: "내 만족"
 - tapOn: "예\\) 어제도 면 먹었어요"
 - inputText: "어제도 면을 먹어서 고민돼요"
-- hideKeyboard:
+- tapOn:
+    text: "Continue|계속"
     optional: true
+- tapOn: "기준과 상황을 합쳐 .*"
 - runFlow: pause.yaml
 - scrollUntilVisible:
     element: "딱 정해줘"
