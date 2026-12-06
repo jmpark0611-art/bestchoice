@@ -62,6 +62,12 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - scrollUntilVisible:
     element: "친구한테 물어보기"
     direction: DOWN
+    timeout: 40000
+    visibilityPercentage: 50
+    optional: true
+- extendedWaitUntil:
+    visible: "친구한테 물어보기"
+    timeout: 10000
 - tapOn: "친구한테 물어보기"
 - extendedWaitUntil:
     visible: "공유 전에 확인해 주세요"
@@ -79,6 +85,12 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - scrollUntilVisible:
     element: "AI 답변 신고"
     direction: DOWN
+    timeout: 40000
+    visibilityPercentage: 50
+    optional: true
+- extendedWaitUntil:
+    visible: "AI 답변 신고"
+    timeout: 10000
 - runFlow: pause.yaml
 - tapOn: "AI 답변 신고"
 - runFlow: pause.yaml
@@ -87,11 +99,23 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - scrollUntilVisible:
     element: "신고 닫기"
     direction: DOWN
+    timeout: 40000
+    visibilityPercentage: 50
+    optional: true
+- extendedWaitUntil:
+    visible: "신고 닫기"
+    timeout: 10000
 - tapOn: "신고 닫기"
 # History
 - scrollUntilVisible:
     element: "결정 기록 보기"
     direction: DOWN
+    timeout: 40000
+    visibilityPercentage: 50
+    optional: true
+- extendedWaitUntil:
+    visible: "결정 기록 보기"
+    timeout: 10000
 - tapOn: "결정 기록 보기"
 - extendedWaitUntil:
     visible: "결정 기록"
@@ -106,6 +130,12 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - scrollUntilVisible:
     element: "안내 보기"
     direction: DOWN
+    timeout: 40000
+    visibilityPercentage: 50
+    optional: true
+- extendedWaitUntil:
+    visible: "안내 보기"
+    timeout: 10000
 - tapOn: "안내 보기"
 - extendedWaitUntil:
     visible: "이용 안내"
@@ -125,5 +155,11 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - scrollUntilVisible:
     element: "게스트 계정 삭제 요청"
     direction: DOWN
+    timeout: 40000
+    visibilityPercentage: 50
+    optional: true
+- extendedWaitUntil:
+    visible: "게스트 계정 삭제 요청"
+    timeout: 10000
 - runFlow: pause.yaml
 - runFlow: pause.yaml
