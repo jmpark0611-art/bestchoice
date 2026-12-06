@@ -1,6 +1,7 @@
 name: Genie Android unsigned candidate export
 # Throwaway export of iOS build 4 source (c34f63a7) for the owner to sign locally
 # with the existing 11/23 upload key. Unsigned only; no Play submission.
+# Rebuild: versionCode 2, versionName 1.0.0 (Play Alpha may already have versionCode 1).
 
 # A single short-lived unsigned export from the approved PUBLIC repository.
 # No signing secrets, backend interaction, cache, deployment or store submission.
