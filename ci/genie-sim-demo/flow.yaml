@@ -1,0 +1,115 @@
+appId: com.jmpark0611.genie
+name: Genie App Review demo (launch -> decide -> share/report -> history -> settings)
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "딱 정해줘"
+    timeout: 60000
+- runFlow: pause.yaml
+# Option A / Option B
+- tapOn: "짜장면"
+- inputText: "짜장면"
+- tapOn: "짬뽕"
+- inputText: "짬뽕"
+- hideKeyboard:
+    optional: true
+- runFlow: pause.yaml
+# Criterion + one-line situation
+- scrollUntilVisible:
+    element: "내 만족"
+    direction: DOWN
+- tapOn: "내 만족"
+- tapOn: "예\\) 어제도 면 먹었어요"
+- inputText: "어제도 면을 먹어서 고민돼요"
+- hideKeyboard:
+    optional: true
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "딱 정해줘"
+    direction: DOWN
+- runFlow: pause.yaml
+- tapOn: "딱 정해줘"
+# Per-request OpenAI consent
+- extendedWaitUntil:
+    visible: "OpenAI에 보낼까요\\?"
+    timeout: 15000
+- runFlow: pause.yaml
+- runFlow: pause.yaml
+- tapOn: "동의하고 보내기"
+# AI result
+- extendedWaitUntil:
+    visible: "지니의 결론"
+    timeout: 120000
+- runFlow: pause.yaml
+- runFlow: pause.yaml
+- scroll
+- runFlow: pause.yaml
+# Optional sharing: content policy + iOS share sheet (cancelled)
+- scrollUntilVisible:
+    element: "친구한테 물어보기"
+    direction: DOWN
+- tapOn: "친구한테 물어보기"
+- extendedWaitUntil:
+    visible: "공유 전에 확인해 주세요"
+    timeout: 10000
+- runFlow: pause.yaml
+- tapOn: "공유 콘텐츠 이용정책을 확인했고 동의해요\\."
+- tapOn: "동의하고 공유하기"
+- runFlow: pause.yaml
+- runFlow: pause.yaml
+- tapOn:
+    text: "닫기|Close"
+    optional: true
+- runFlow: pause.yaml
+# Record what you actually did, and the AI-answer report form
+- scrollUntilVisible:
+    element: "AI 답변 신고"
+    direction: DOWN
+- runFlow: pause.yaml
+- tapOn: "AI 답변 신고"
+- runFlow: pause.yaml
+- scroll
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "신고 닫기"
+    direction: DOWN
+- tapOn: "신고 닫기"
+# History
+- scrollUntilVisible:
+    element: "결정 기록 보기"
+    direction: DOWN
+- tapOn: "결정 기록 보기"
+- extendedWaitUntil:
+    visible: "결정 기록"
+    timeout: 15000
+- runFlow: pause.yaml
+- runFlow: pause.yaml
+- tapOn: "처음으로"
+- extendedWaitUntil:
+    visible: "딱 정해줘"
+    timeout: 15000
+# Settings / info, privacy policy, data deletion
+- scrollUntilVisible:
+    element: "안내 보기"
+    direction: DOWN
+- tapOn: "안내 보기"
+- extendedWaitUntil:
+    visible: "이용 안내"
+    timeout: 15000
+- runFlow: pause.yaml
+- tapOn: "개인정보처리방침"
+- runFlow: pause.yaml
+- scroll
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "이용 안내로 돌아가기"
+    direction: UP
+- tapOn: "이용 안내로 돌아가기"
+- runFlow: pause.yaml
+- tapOn: "데이터 삭제 안내"
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "게스트 계정 삭제 요청"
+    direction: DOWN
+- runFlow: pause.yaml
+- runFlow: pause.yaml

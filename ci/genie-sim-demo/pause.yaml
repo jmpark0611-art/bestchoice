@@ -1,0 +1,6 @@
+appId: com.jmpark0611.genie
+---
+- extendedWaitUntil:
+    visible: "__never_present_pause__"
+    timeout: 1500
+    optional: true

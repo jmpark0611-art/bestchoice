@@ -1,0 +1,177 @@
+name: Genie iOS simulator demo recording
+
+# Lives only on ci/sim-demo-recording (= ci/genie-ios-build + these CI files). Builds web/ at SOURCE_SHA
+# (store build 4) with the same published production config as the store IPA, for the iOS Simulator
+# (no signing, no App Store Connect access), then records the main flow for App Review (Guideline 2.1).
+on:
+  push:
+    branches: [ci/sim-demo-recording]
+    paths: ['.github/workflows/genie-sim-demo.yml', 'ci/genie-sim-demo/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: genie-sim-demo
+  cancel-in-progress: true
+
+env:
+  SOURCE_SHA: c34f63a7bed1463f774973012bc3e6ba9064d1fa
+  BUNDLE_ID: com.jmpark0611.genie
+  OUT: ${{ github.workspace }}/genie-demo-out
+
+jobs:
+  record:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Confirm only CI files differ from SOURCE_SHA
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$SOURCE_SHA" HEAD
+          changed=$(git diff --name-only "$SOURCE_SHA" HEAD)
+          echo "$changed"
+          if echo "$changed" | grep -v -E '^(\.github/workflows/genie-(ios-build|sim-demo)\.yml|ci/genie-(ios|sim-demo)/.*)$'; then
+            echo "::error::App source differs from SOURCE_SHA"; exit 1; fi
+          mkdir -p "$OUT"
+
+      - name: Select newest Xcode
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          [ -n "$XCODE" ] && sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.22.3'
+
+      - name: npm ci
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
+      - name: Build web with the published production config (same as the store build)
+        working-directory: web
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          import { spawnSync } from 'node:child_process';
+          import { loadPublishedReleaseConfig } from './scripts/android-public-config.mjs';
+          const profile = JSON.parse(readFileSync('ANDROID-RELEASE-PROFILE.json', 'utf8'));
+          if (profile.supabaseUrl !== 'https://njrtcxohbkfgrgwhlvua.supabase.co' || profile.publicAppUrl !== 'https://genie-web-rosy.vercel.app') process.exit(1);
+          const published = await loadPublishedReleaseConfig({ profile });
+          if (!published.ok) { console.error('CONFIG_FAIL ' + published.code); process.exit(1); }
+          const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITE_') && !k.startsWith('GENIE_')));
+          for (const k of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_PUBLIC_APP_URL']) env[k] = published.env[k];
+          env.VITE_GENIE_GUEST_DELETION = 'on';
+          const r = spawnSync('npm', ['run', 'build'], { env, stdio: 'inherit' });
+          if (r.status !== 0) process.exit(1);
+          console.log('CONFIG_OK ' + JSON.stringify(published.evidence));
+          appendFileSync(process.env.OUT + '/config-evidence.json', JSON.stringify(published.evidence, null, 2));
+          JS
+          grep -rFq 'njrtcxohbkfgrgwhlvua.supabase.co' dist/assets
+
+      - name: Prepare iOS project (build 4 identity) and cap sync ios
+        working-directory: web
+        run: |
+          set -euo pipefail
+          node ../ci/genie-ios/prepare.mjs . 4
+          npx --no-install cap sync ios
+
+      - name: Build for iOS Simulator (Release, unsigned)
+        working-directory: web/ios/App
+        run: |
+          set -euo pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/genie-build" \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+          APP="$RUNNER_TEMP/genie-build/Build/Products/Release-iphonesimulator/App.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "$BUNDLE_ID"
+          plutil -p "$APP/Info.plist" | grep -E 'CFBundle(Identifier|DisplayName|ShortVersionString|Version)"'
+          echo "APP=$APP" >> "$GITHUB_ENV"
+
+      - name: Install Maestro
+        run: |
+          set -euo pipefail
+          for v in JAVA_HOME_21_arm64 JAVA_HOME_17_arm64 JAVA_HOME_21_X64 JAVA_HOME_17_X64; do
+            if [ -n "${!v:-}" ]; then echo "JAVA_HOME=${!v}" >> "$GITHUB_ENV"; export JAVA_HOME="${!v}"; break; fi; done
+          java -version
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Boot newest iPhone simulator and install the app
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          read -r UDID NAME RUNTIME < <(node -e '
+            const d = require(process.argv[1]).devices;
+            const rts = Object.keys(d).filter(r => r.includes("SimRuntime.iOS-")).sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
+            const pref = ["iPhone 17 Pro","iPhone 17","iPhone 16 Pro","iPhone 16"];
+            for (const rt of rts) for (const n of pref) { const m = d[rt].find(x => x.isAvailable && x.name === n); if (m) { console.log(m.udid, n.replace(/ /g,"_"), rt); process.exit(0); } }
+            for (const rt of rts) { const m = d[rt].find(x => x.isAvailable && x.name.startsWith("iPhone")); if (m) { console.log(m.udid, m.name.replace(/ /g,"_"), rt); process.exit(0); } }
+            process.exit(1);' "$RUNNER_TEMP/devices.json")
+          echo "Using $NAME ($RUNTIME) $UDID"
+          { echo "UDID=$UDID"; echo "SIM_NAME=$NAME"; echo "SIM_RUNTIME=$RUNTIME"; } >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl status_bar "$UDID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 || true
+          # Korean UI language for the simulator
+          xcrun simctl spawn "$UDID" defaults write 'Apple Global Domain' AppleLanguages -array ko-KR en
+          xcrun simctl spawn "$UDID" defaults write 'Apple Global Domain' AppleLocale -string ko_KR
+          xcrun simctl install "$UDID" "$APP"
+
+      - name: Warm up Maestro driver (before recording)
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+          MAESTRO_CLI_NO_ANALYTICS: '1'
+        run: maestro --device "$UDID" test ci/genie-sim-demo/warmup.yaml
+
+      - name: Record the demo flow
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+          MAESTRO_CLI_NO_ANALYTICS: '1'
+        run: |
+          set -uo pipefail
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/genie-demo-raw.mp4" > "$OUT/record.log" 2>&1 &
+          REC=$!
+          sleep 3
+          maestro --device "$UDID" test ci/genie-sim-demo/flow.yaml --debug-output "$OUT/maestro-debug" --format junit --output "$OUT/maestro-report.xml"
+          STATUS=$?
+          sleep 2
+          kill -INT "$REC"; wait "$REC" || true
+          xcrun simctl io "$UDID" screenshot "$OUT/final-screen.png" || true
+          ls -la "$OUT"
+          echo "MAESTRO_STATUS=$STATUS" >> "$GITHUB_ENV"
+          exit $STATUS
+
+      - name: Hierarchy dump on failure
+        if: failure()
+        run: |
+          maestro --device "$UDID" hierarchy > "$OUT/hierarchy.json" 2>&1 || true
+          xcrun simctl io "$UDID" screenshot "$OUT/failure-screen.png" || true
+
+      - name: Video info
+        if: always()
+        run: |
+          ls -la "$OUT" || true
+          { echo "SIM=$SIM_NAME RUNTIME=$SIM_RUNTIME"; xcodebuild -version; } > "$OUT/env.txt" || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: genie-sim-demo
+          path: ${{ env.OUT }}
+          retention-days: 7
