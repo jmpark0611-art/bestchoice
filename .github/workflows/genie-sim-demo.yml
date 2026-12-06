@@ -23,7 +23,7 @@ env:
 jobs:
   record:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -138,14 +138,14 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
 
       - name: Warm up Maestro driver (before recording)
-        timeout-minutes: 12
+        timeout-minutes: 30
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
           MAESTRO_CLI_NO_ANALYTICS: '1'
         run: |
           for i in 1 2 3; do
             ( maestro --device "$UDID" test ci/genie-sim-demo/warmup.yaml ) & P=$!
-            ( sleep 210; kill $P 2>/dev/null; pkill -f maestro 2>/dev/null ) & K=$!
+            ( sleep 540; kill $P 2>/dev/null; pkill -f maestro 2>/dev/null ) & K=$!
             if wait $P; then kill $K 2>/dev/null; exit 0; fi
             kill $K 2>/dev/null; echo "warmup attempt $i failed/hung"; pkill -f maestro || true; sleep 5
           done
