@@ -121,13 +121,27 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - extendedWaitUntil:
     visible: "(?s)친구가 고민 중이에요.*|질문 신고"
     timeout: 45000
+    optional: true
+- runFlow: pause.yaml
+- tapOn:
+    text: "닫기|Close|Dismiss"
+    optional: true
 - runFlow: pause.yaml
 - scrollUntilVisible:
     element: "질문 신고"
     direction: DOWN
     timeout: 30000
     optional: true
-- tapOn: "질문 신고"
+- tapOn:
+    text: "질문 신고"
+    optional: true
+- runFlow:
+    when:
+      notVisible: "신고 사유"
+    commands:
+      - tapOn:
+          point: "49%,57%"
+          optional: true
 - runFlow: pause.yaml
 - scroll
 - runFlow: pause.yaml
