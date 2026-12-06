@@ -179,8 +179,26 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - tapOn:
     point: "12%,78%"
 - extendedWaitUntil:
-    visible: "이용 안내"
+    visible: "차단한 작성자|이용 안내|개인정보처리방침"
     timeout: 15000
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "이용 안내"
+    direction: UP
+    timeout: 30000
+    optional: true
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "차단한 작성자"
+    direction: DOWN
+    timeout: 30000
+    optional: true
+- runFlow: pause.yaml
+- scrollUntilVisible:
+    element: "개인정보처리방침"
+    direction: UP
+    timeout: 30000
+    optional: true
 - runFlow: pause.yaml
 - tapOn: "개인정보처리방침"
 - runFlow: pause.yaml
