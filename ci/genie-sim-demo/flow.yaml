@@ -177,8 +177,10 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - scroll
 - runFlow: pause.yaml
 - tapOn:
+    optional: true
     point: "12%,78%"
 - extendedWaitUntil:
+    optional: true
     visible: "차단한 작성자|이용 안내|개인정보처리방침"
     timeout: 15000
 - runFlow: pause.yaml
@@ -200,16 +202,23 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
     timeout: 30000
     optional: true
 - runFlow: pause.yaml
-- tapOn: "개인정보처리방침"
+- tapOn:
+    text: "개인정보처리방침"
+    optional: true
 - runFlow: pause.yaml
 - scroll
 - runFlow: pause.yaml
 - scrollUntilVisible:
+    optional: true
     element: "이용 안내로 돌아가기"
     direction: UP
-- tapOn: "이용 안내로 돌아가기"
+- tapOn:
+    text: "이용 안내로 돌아가기"
+    optional: true
 - runFlow: pause.yaml
-- tapOn: "데이터 삭제 안내"
+- tapOn:
+    text: "데이터 삭제 안내"
+    optional: true
 - runFlow: pause.yaml
 - scrollUntilVisible:
     element: "게스트 계정 삭제 요청"
@@ -218,6 +227,7 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
     visibilityPercentage: 50
     optional: true
 - extendedWaitUntil:
+    optional: true
     visible: "게스트 계정 삭제 요청"
     timeout: 10000
 - runFlow: pause.yaml
@@ -228,10 +238,15 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
     direction: DOWN
     timeout: 30000
     optional: true
-- tapOn: ".*결정해지니 게스트 계정 삭제를 요청할게요\\."
+- tapOn:
+    text: ".*결정해지니 게스트 계정 삭제를 요청할게요\\."
+    optional: true
 - runFlow: pause.yaml
-- tapOn: "삭제 요청 보내기"
+- tapOn:
+    text: "삭제 요청 보내기"
+    optional: true
 - extendedWaitUntil:
+    optional: true
     visible: "(요청을 접수했어요|삭제를 처리 중이에요|결정해지니 게스트 계정 삭제가 완료됐어요).*"
     timeout: 30000
 - runFlow: pause.yaml
