@@ -145,13 +145,17 @@ jobs:
           MAESTRO_CLI_NO_ANALYTICS: '1'
         run: |
           set -uo pipefail
+          set -m
+          cd "$OUT"
           xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/genie-demo-raw.mp4" > "$OUT/record.log" 2>&1 &
           REC=$!
           sleep 3
-          maestro --device "$UDID" test ci/genie-sim-demo/flow.yaml --debug-output "$OUT/maestro-debug" --format junit --output "$OUT/maestro-report.xml"
+          maestro --device "$UDID" test "$GITHUB_WORKSPACE/ci/genie-sim-demo/flow.yaml" --debug-output "$OUT/maestro-debug" --format junit --output "$OUT/maestro-report.xml"
           STATUS=$?
           sleep 2
           kill -INT "$REC"; wait "$REC" || true
+          find "$OUT" "$GITHUB_WORKSPACE" -maxdepth 4 -name 'genie-demo*.mp4' -exec ls -la {} \; || true
+          [ -f "$GITHUB_WORKSPACE/ci/genie-sim-demo/genie-demo.mp4" ] && mv "$GITHUB_WORKSPACE/ci/genie-sim-demo/genie-demo.mp4" "$OUT/" || true
           xcrun simctl io "$UDID" screenshot "$OUT/final-screen.png" || true
           ls -la "$OUT"
           echo "MAESTRO_STATUS=$STATUS" >> "$GITHUB_ENV"
