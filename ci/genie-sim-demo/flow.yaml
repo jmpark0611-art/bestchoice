@@ -1,9 +1,6 @@
 appId: com.jmpark0611.genie
 name: Genie App Review demo (launch -> decide -> share/report -> history -> settings)
-onFlowComplete:
-  - stopRecording
 ---
-- startRecording: genie-demo
 - launchApp
 - extendedWaitUntil:
     visible: "이거, 저거\\?"
