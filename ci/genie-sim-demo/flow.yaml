@@ -119,7 +119,7 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
     text: "Continue|계속|Not Now|나중에|닫기"
     optional: true
 - extendedWaitUntil:
-    visible: "친구가 고민 중이에요.*"
+    visible: "(?s)친구가 고민 중이에요.*|질문 신고"
     timeout: 45000
 - runFlow: pause.yaml
 - scrollUntilVisible:
