@@ -209,15 +209,13 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - scroll
 - runFlow: pause.yaml
 - scrollUntilVisible:
+    element: "데이터 삭제 안내 보기"
+    direction: DOWN
+    timeout: 60000
+    speed: 80
     optional: true
-    element: "이용 안내로 돌아가기"
-    direction: UP
 - tapOn:
-    text: "이용 안내로 돌아가기"
-    optional: true
-- runFlow: pause.yaml
-- tapOn:
-    text: "데이터 삭제 안내"
+    text: "데이터 삭제 안내 보기"
     optional: true
 - runFlow: pause.yaml
 - scrollUntilVisible:
