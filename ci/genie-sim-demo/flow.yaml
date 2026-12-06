@@ -20,7 +20,9 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - tapOn:
     text: "Continue|계속"
     optional: true
-- tapOn: "둘만 적으면 지니가 바로 골라줘요\\."
+- tapOn:
+    text: "Done|완료"
+    optional: true
 - runFlow: pause.yaml
 # Criterion + one-line situation
 - scrollUntilVisible:
@@ -32,7 +34,9 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - tapOn:
     text: "Continue|계속"
     optional: true
-- tapOn: "기준과 상황을 합쳐 .*"
+- tapOn:
+    text: "Done|완료"
+    optional: true
 - runFlow: pause.yaml
 - scrollUntilVisible:
     element: "딱 정해줘"
