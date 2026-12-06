@@ -177,7 +177,7 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - scroll
 - runFlow: pause.yaml
 - tapOn:
-    point: "12%,77.8%"
+    point: "12%,78%"
 - extendedWaitUntil:
     visible: "이용 안내"
     timeout: 15000
