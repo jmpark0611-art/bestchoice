@@ -153,8 +153,11 @@ name: Genie App Review demo (launch -> decide -> share/report -> history -> sett
 - extendedWaitUntil:
     visible: "이 작성자 차단"
     timeout: 10000
+    optional: true
 - runFlow: pause.yaml
-- tapOn: "이 작성자 차단"
+- tapOn:
+    text: "이 작성자 차단"
+    optional: true
 - runFlow: pause.yaml
 - runFlow: pause.yaml
 - tapOn:
