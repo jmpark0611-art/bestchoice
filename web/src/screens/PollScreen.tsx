@@ -186,9 +186,11 @@ export function PollScreen() {
 
   return (
     <Screen>
-      <p className="kicker">지니의 결론</p>
-      <p className={`pick ${poll.pick}`}>{winner}!</p>
-      <p className="loser">{loser}</p>
+      <header className="hero hero-result">
+        <p className="kicker">지니의 결론</p>
+        <p className={`pick ${poll.pick}`}>{winner}!</p>
+        <p className="loser">{loser}</p>
+      </header>
       {draftCleanupFailed && <p className="error" role="alert">새 결정은 만들었지만 이 기기의 이전 초안 삭제를 확인하지 못했어요. <Link to="/about" onClick={leave}>초안 관리</Link>에서 확인해 주세요.</p>}
       {poll.shareCode && poll.votes
         ? <DecisionComparison poll={poll} />
@@ -246,20 +248,22 @@ export function PollScreen() {
       )}
 
       <div className="grow" />
-      <h3>그래서, 뭘로 했어요?</h3>
-      <div className="three" role="group" aria-label="실제 선택">
-        {(
-          [
-            ['a', poll.a],
-            ['b', poll.b],
-            ['none', '아직 고민 중'],
-          ] as [Did, string][]
-        ).map(([key, label]) => (
-          <button type="button" key={key} disabled={recordBusy || shareBusy} aria-pressed={poll.did === key} onClick={() => record(key)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <section className="card">
+        <h3>그래서, 뭘로 했어요?</h3>
+        <div className="three" role="group" aria-label="실제 선택">
+          {(
+            [
+              ['a', poll.a],
+              ['b', poll.b],
+              ['none', '아직 고민 중'],
+            ] as [Did, string][]
+          ).map(([key, label]) => (
+            <button type="button" key={key} disabled={recordBusy || shareBusy} aria-pressed={poll.did === key} onClick={() => record(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
       {poll.isOwner && (poll.did === 'a' || poll.did === 'b') && (
         <DecisionReflection pollId={id} choice={poll.did}
           choiceLabel={poll.did === 'a' ? poll.a : poll.b} disabled={recordBusy || shareBusy}
@@ -267,7 +271,9 @@ export function PollScreen() {
       )}
       {poll.isOwner && typeof poll.reason === 'string' && <DecisionReport target={{ kind: 'owner', pollId: id }}
         choiceLabel={winner} reason={poll.reason} disabled={recordBusy || shareBusy} onRequestPendingChange={reportChanged} />}
-      <Link to="/history" onClick={leave}>결정 기록 보기</Link>
+      <nav className="link-row">
+        <Link to="/history" onClick={leave}>결정 기록 보기</Link>
+      </nav>
       <Link to="/" className="btn ghost" onClick={leave}>
         다른 것도 정하기
       </Link>
