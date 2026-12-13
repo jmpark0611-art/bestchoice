@@ -153,7 +153,7 @@ export function VoteScreen() {
   const questionReport = <DecisionReport key={`question:${code}`} target={{ kind: 'question', shareCode: code }}
     question={{ a: poll.a, b: poll.b, note: poll.note }} disabled={voting || blocking}
     onRequestPendingChange={questionReportChanged} />;
-  const questionControls = <div key="question-controls" className="sharebox">
+  const questionControls = <div key="question-controls" className="row-actions">
     <button type="button" className="btn text" disabled={actionDisabled} onClick={refresh}>새로 고침</button>
     <button type="button" className="btn text" disabled={actionDisabled} onClick={() => void changeBlock(true)}>이 작성자 차단</button>
   </div>;
@@ -163,7 +163,9 @@ export function VoteScreen() {
       <Screen>
         <Brand onClick={leave} />
         <h2>투표했어요. 지금까지 이래요.</h2>
-        <Tally poll={poll} />
+        <section className="card">
+          <Tally poll={poll} />
+        </section>
         <DecisionComparison poll={poll} />
         {questionReport}
         {typeof poll.reason === 'string' && <DecisionReport key={`ai:${code}`} target={{ kind: 'voter', shareCode: code }}
@@ -182,7 +184,7 @@ export function VoteScreen() {
     <Screen>
       <Brand onClick={leave} />
       <h2>친구가 고민 중이에요.<br />뭐가 낫다고 생각해요?</h2>
-      {poll.note && <p className="lead context-text">“{poll.note}”</p>}
+      {poll.note && <p className="vote-note">“{poll.note}”</p>}
       <div className="ballot">
         <button type="button" className="vote a" disabled={actionDisabled} onClick={() => void cast('a')}>
           {poll.a}<span>눌러서 투표</span>

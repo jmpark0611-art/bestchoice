@@ -218,7 +218,7 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
       <Brand />
       <section className="draft-panel" aria-label="이전 결정 초안">
         <h1>쓰던 결정이 있어요</h1>
-        <p>이 기기에 남긴 초안을 이어 쓸까요? 선택지와 상황은 이어쓰기를 누른 뒤 보여요.</p>
+        <p className="lead">이 기기에 남긴 초안을 이어 쓸까요? 선택지와 상황은 이어쓰기를 누른 뒤 보여요.</p>
         <p className="small">초안만 불러오며 AI에게 자동으로 요청하지 않아요. 이전 요청이 진행 중이었다면 결정 기록을 먼저 확인해 주세요.</p>
         {reviewingConflict && <p className="small">이어쓰기를 누르면 현재 화면의 입력을 기기에 보관된 초안으로 바꿔요. 버리기를 누르면 현재 입력을 유지하고 초안 저장을 다시 시도해요.</p>}
         <button type="button" className="btn" onClick={() => resolveDraft(true)}>초안 이어쓰기</button>
@@ -242,9 +242,11 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
     return (
       <Screen>
         <Brand />
-        <CrisisPanel />
+        <section className="card">
+          <CrisisPanel />
+        </section>
         <Link to="/history">결정 기록 전체 보기</Link>
-      <div className="grow" />
+        <div className="grow" />
         <button type="button" className="btn ghost" onClick={() => setCrisis(false)}>
           돌아가기
         </button>
@@ -255,49 +257,88 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
   return (
     <Screen>
       <Brand />
-      <h1>
-        이거, <em>저거?</em>
-      </h1>
-      <p className="lead">둘만 적으면 지니가 바로 골라줘요.</p>
+      <header className="hero">
+        <h1>
+          이거, <em>저거?</em>
+        </h1>
+        <p className="lead">둘만 적으면 지니가 바로 골라줘요.</p>
+      </header>
       {sourceId && <section className="reconsider-panel" aria-label="조건을 바꿔 다시 비교">
         <h2>조건을 고쳐 다시 비교해요</h2>
         <p className="small">기존 결과와 투표는 그대로 남아요. 선택지·기준·상황을 수정한 뒤 새 결정을 요청해 주세요.</p>
         <Link to={`/p/${sourceId}`}>기존 결정 보기</Link>
       </section>}
-      <div className="quick-mode">
-        <button type="button" className="chip mode-toggle" aria-pressed={quickMode}
-          onClick={() => { updateForm({ quickMode: !quickMode }); setError(null); }}>
-          빠른 결정
-        </button>
-        <p className="small">{quickMode
-          ? '상황 설명을 생략해요. 아래에서 고른 기준은 함께 반영해요.'
-          : '상황을 적기 번거로울 때 빠른 결정을 켜 보세요.'}</p>
-      </div>
-      <div className="versus">
-        <div className="side a">
-          <label htmlFor="in-a">A</label>
-          <input id="in-a" maxLength={OPTION_MAX} value={a} onChange={(e) => updateForm({ a: e.target.value })} placeholder="짜장면" autoComplete="off" />
-        </div>
-        <div className="vs">vs</div>
-        <div className="side b">
-          <label htmlFor="in-b">B</label>
-          <input id="in-b" maxLength={OPTION_MAX} value={b} onChange={(e) => updateForm({ b: e.target.value })} placeholder="짬뽕" autoComplete="off" />
-        </div>
-      </div>
-      <div className="chips" aria-label="예시">
-        {EXAMPLES.map(([ea, eb]) => (
-          <button
-            type="button"
-            key={ea}
-            className="chip"
-            onClick={() => {
-              updateForm({ a: ea, b: eb });
-            }}
-          >
-            {ea} vs {eb}
+
+      <div className="card">
+        <div className="card-head">
+          <span className="card-title">무엇을 고민 중이에요?</span>
+          <button type="button" className="chip mode-toggle" aria-pressed={quickMode}
+            onClick={() => { updateForm({ quickMode: !quickMode }); setError(null); }}>
+            빠른 결정
           </button>
-        ))}
+        </div>
+        <div className="quick-mode">
+          <p className="small">{quickMode
+            ? '상황 설명을 생략해요. 아래에서 고른 기준은 함께 반영해요.'
+            : '상황을 적기 번거로울 때 빠른 결정을 켜 보세요.'}</p>
+        </div>
+        <div className="versus">
+          <div className="side a">
+            <label htmlFor="in-a">A</label>
+            <input id="in-a" maxLength={OPTION_MAX} value={a} onChange={(e) => updateForm({ a: e.target.value })} placeholder="짜장면" autoComplete="off" />
+          </div>
+          <div className="vs">vs</div>
+          <div className="side b">
+            <label htmlFor="in-b">B</label>
+            <input id="in-b" maxLength={OPTION_MAX} value={b} onChange={(e) => updateForm({ b: e.target.value })} placeholder="짬뽕" autoComplete="off" />
+          </div>
+        </div>
+        <div className="chips" aria-label="예시">
+          {EXAMPLES.map(([ea, eb]) => (
+            <button
+              type="button"
+              key={ea}
+              className="chip"
+              onClick={() => {
+                updateForm({ a: ea, b: eb });
+              }}
+            >
+              {ea} vs {eb}
+            </button>
+          ))}
+        </div>
+        {!quickMode && <div className="field">
+          <label htmlFor="in-note">상황 한 줄 (안 적어도 돼요)</label>
+          <input
+            id="in-note"
+            maxLength={NOTE_MAX}
+            value={note}
+            onChange={(e) => updateForm({ note: e.target.value })}
+            placeholder="예) 어제도 면 먹었어요"
+            autoComplete="off"
+            aria-describedby="note-length"
+            aria-invalid={!composed.isValid}
+          />
+        </div>}
+        {quickMode && note.trim() && <p className="small">적어 둔 상황은 이번 요청에 넣지 않아요. 빠른 결정을 끄면 다시 보여요.</p>}
+        <p id="note-length" className={composed.isValid ? 'small' : 'error'} role={composed.isValid ? undefined : 'alert'}>
+          {composed.isValid
+            ? `기준과 상황을 합쳐 ${composed.length}/${NOTE_MAX}자`
+            : `기준과 상황이 ${composed.overBy}자 넘어요. 상황을 줄이거나 기준을 해제해 주세요.`}
+        </p>
       </div>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="btn" disabled={!ready || !composed.isValid} onClick={submit}>
+        {quickMode ? '빠르게 결정하기' : '딱 정해줘'}
+      </button>
+      <p className="small">
+        AI가 골라요. 이름·연락처 같은 개인정보는 적지 마세요. <Link to="/about">안내 보기</Link>
+      </p>
       <fieldset className="criteria-panel">
         <legend>이번에 중요한 기준 <span className="small">(선택)</span></legend>
         <div className="criteria-options">
@@ -322,45 +363,16 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
         )}
         {preferenceNotice && <p className="small" role="status">{preferenceNotice}</p>}
       </fieldset>
-      {!quickMode && <div className="field">
-        <label htmlFor="in-note">상황 한 줄 (안 적어도 돼요)</label>
-        <input
-          id="in-note"
-          maxLength={NOTE_MAX}
-          value={note}
-          onChange={(e) => updateForm({ note: e.target.value })}
-          placeholder="예) 어제도 면 먹었어요"
-          autoComplete="off"
-          aria-describedby="note-length"
-          aria-invalid={!composed.isValid}
-        />
-      </div>}
-      {quickMode && note.trim() && <p className="small">적어 둔 상황은 이번 요청에 넣지 않아요. 빠른 결정을 끄면 다시 보여요.</p>}
-      <p id="note-length" className={composed.isValid ? 'small' : 'error'} role={composed.isValid ? undefined : 'alert'}>
-        {composed.isValid
-          ? `기준과 상황을 합쳐 ${composed.length}/${NOTE_MAX}자`
-          : `기준과 상황이 ${composed.overBy}자 넘어요. 상황을 줄이거나 기준을 해제해 주세요.`}
-      </p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <p className="small">입력 중인 결정과 회고는 기본으로 이 기기에 초안 저장해요. 마지막 수정 후 24시간 동안 이어 쓸 수 있어요. <Link id="home-draft-settings-link" to="/about">초안 저장 설정</Link></p>
-      {initialAutosave.ok && !initialAutosave.value && <p className="small">초안 자동 저장이 꺼져 있어요.</p>}
-      {draftNotice && <p className="small" aria-live="polite">{draftNotice}</p>}
-      {draftError && <div>
+      {draftError && <div className="sharebox">
         <p className="error" role="alert">{draftError} <Link to="/about">초안 관리</Link></p>
         <button type="button" className="btn text" onClick={reviewStoredDraft}>기기 초안 다시 확인</button>
       </div>}
+      <div className="fine-print">
+        <p className="small">입력 중인 결정과 회고는 기본으로 이 기기에 초안 저장해요. 마지막 수정 후 24시간 동안 이어 쓸 수 있어요. <Link id="home-draft-settings-link" to="/about">초안 저장 설정</Link></p>
+        {initialAutosave.ok && !initialAutosave.value && <p className="small">초안 자동 저장이 꺼져 있어요.</p>}
+        {draftNotice && <p className="small" aria-live="polite">{draftNotice}</p>}
+      </div>
       <Link to="/history">결정 기록 전체 보기</Link>
-      <div className="grow" />
-      <button type="button" className="btn" disabled={!ready || !composed.isValid} onClick={submit}>
-        {quickMode ? '빠르게 결정하기' : '딱 정해줘'}
-      </button>
-      <p className="small">
-        AI가 골라요. 이름·연락처 같은 개인정보는 적지 마세요. <Link to="/about">안내 보기</Link>
-      </p>
       {recentError && (
         <p className="small" role="status">최근 결정을 불러오지 못했어요. <button type="button" className="btn text" onClick={() => void loadRecent()}>다시 불러오기</button></p>
       )}
@@ -380,4 +392,3 @@ function HomeForm({ reconsideration }: { reconsideration: ReconsiderInput | null
     </Screen>
   );
 }
-

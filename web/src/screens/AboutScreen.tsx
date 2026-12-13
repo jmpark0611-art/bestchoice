@@ -65,7 +65,8 @@ export function AboutScreen() {
     <Screen>
       <Brand />
       <h2 id="about-title">이용 안내</h2>
-      <ul className="help">
+      <section className="card">
+        <ul className="help">
         <li>적은 두 선택지, 고른 기준과 상황 한 줄은 결론을 만들기 위해 외부 AI 서비스(OpenAI)로 전송돼요. 빠른 결정에서는 상황 한 줄을 생략해요.</li>
         <li>이름, 연락처, 계좌·건강 정보 같은 민감한 개인정보는 적지 마세요.</li>
         <li>투표 링크를 받은 사람은 두 선택지, 기준과 상황 한 줄을 볼 수 있어요. AI의 선택과 투표 수는 투표한 뒤에 보여요. 누가 어디에 투표했는지는 저장하지만 이름은 수집하지 않아요.</li>
@@ -74,8 +75,11 @@ export function AboutScreen() {
         <li>AI 결과에 문제가 있으면 결과 화면의 ‘AI 답변 신고’에서 이유와 보낼 내용을 확인한 뒤 신고할 수 있어요. 신고에는 해당 결정의 식별자와 신고 사유·설명이 전달돼요. 운영자는 문제를 확인하기 위해 해당 결정의 선택지·상황·AI 결과를 볼 수 있어요. 서버가 접수 번호를 돌려준 경우에만 접수 완료로 안내해요.</li>
         <li>공유 질문의 선택지·상황은 투표 전에도 ‘질문 신고’로 알려줄 수 있어요. ‘이 작성자 차단’은 현재 익명 세션에서 해당 작성자의 공유 질문을 숨겨요. 차단은 서버에 저장되며 다른 기기나 새 세션에는 이어지지 않을 수 있어요.</li>
         <li>운영: 에스제이컴퍼니 · 대표 박지민 · 문의 jmpark0611@gmail.com</li>
-      </ul>
-      <Link to="/content-policy">공유 콘텐츠 이용정책</Link>
+        </ul>
+      </section>
+      <nav className="link-row">
+        <Link to="/content-policy">공유 콘텐츠 이용정책</Link>
+      </nav>
       <section className="sharebox" aria-label="공유 질문 차단 관리">
         <h3>차단한 작성자</h3>
         <p className="small">차단한 질문의 링크에서 한 명씩 해제하거나 여기에서 모두 해제할 수 있어요. 질문·투표·신고 기록은 지워지지 않아요.</p>

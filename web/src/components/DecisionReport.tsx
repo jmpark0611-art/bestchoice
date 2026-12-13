@@ -87,7 +87,7 @@ function ReportEditor(props: Props) {
   const categoryLabel = REPORT_CATEGORIES.find(item => item.value === category)?.label;
 
   return (
-    <section className="sharebox decision-report" aria-labelledby={`${id}-heading`}>
+    <section className={`sharebox decision-report${opened ? '' : ' is-collapsed'}`} aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`}>{isQuestion ? '이 질문에 문제가 있나요?' : 'AI 답변에 문제가 있나요?'}</h3>
       {!opened && <button type="button" className="btn text" disabled={disabled} onClick={() => setOpened(true)}>{isQuestion ? '질문 신고' : 'AI 답변 신고'}</button>}
       {opened && receipt && <div role="status">

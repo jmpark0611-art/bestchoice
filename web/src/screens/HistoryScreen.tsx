@@ -81,28 +81,34 @@ export function HistoryScreen() {
 
   return (
     <Screen>
-      <h1>결정 기록</h1>
-      <Link to="/">처음으로</Link>
-      <p className="small">서버 기록은 2개월 보관돼요. 익명 로그인이라 기기를 바꾸거나 브라우저 데이터를 지우면 이전 기록을 다시 찾지 못할 수 있어요.</p>
-      <label className="field">기록 검색<input value={query} onChange={event => setQuery(event.target.value)} /></label>
-      <p className="small">지금 불러온 {rows.length}건 안에서 검색해요.</p>
-      <label className="field">실제 선택 필터
-        <select value={filter} onChange={event => setFilter(event.target.value)}>
-          <option value="all">전체</option><option value="done">선택 완료</option><option value="pending">고민 중</option>
-        </select>
-      </label>
-      <label className="field">회고 필터
-        <select value={reflectionFilter} disabled={!!localError} onChange={event => setReflectionFilter(event.target.value)}>
-          <option value="all">전체 회고</option><option value="unwritten">선택했지만 회고 없음</option>
-          <option value="satisfied">만족</option><option value="neutral">보통</option><option value="regret">아쉬움</option>
-        </select>
-      </label>
-      <p className="small">회고는 이 기기에 저장한 내용만 보여요. 실제 선택을 바꾸면 그 선택에 남긴 회고를 보여줘요.</p>
-      <button type="button" className="btn text" disabled={busy} onClick={() => void load()}>새로 고침</button>
-      {busy && <p role="status">처리 중…</p>}
+      <header className="hero">
+        <h1>결정 기록</h1>
+        <p className="small">서버 기록은 2개월 보관돼요. 익명 로그인이라 기기를 바꾸거나 브라우저 데이터를 지우면 이전 기록을 다시 찾지 못할 수 있어요.</p>
+      </header>
+      <div className="card">
+        <label className="field">기록 검색<input value={query} onChange={event => setQuery(event.target.value)} /></label>
+        <p className="small">지금 불러온 {rows.length}건 안에서 검색해요.</p>
+        <label className="field">실제 선택 필터
+          <select value={filter} onChange={event => setFilter(event.target.value)}>
+            <option value="all">전체</option><option value="done">선택 완료</option><option value="pending">고민 중</option>
+          </select>
+        </label>
+        <label className="field">회고 필터
+          <select value={reflectionFilter} disabled={!!localError} onChange={event => setReflectionFilter(event.target.value)}>
+            <option value="all">전체 회고</option><option value="unwritten">선택했지만 회고 없음</option>
+            <option value="satisfied">만족</option><option value="neutral">보통</option><option value="regret">아쉬움</option>
+          </select>
+        </label>
+        <p className="small">회고는 이 기기에 저장한 내용만 보여요. 실제 선택을 바꾸면 그 선택에 남긴 회고를 보여줘요.</p>
+        <button type="button" className="btn text" disabled={busy} onClick={() => void load()}>새로 고침</button>
+      </div>
+      <nav className="link-row">
+        <Link to="/">처음으로</Link>
+      </nav>
+      {busy && <p className="small" role="status">처리 중…</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {localError && <p className="error" role="alert">{localError} <Link to="/about">이용 안내</Link></p>}
-      {!busy && !visible.length && <p>표시할 기록이 없어요.</p>}
+      {!busy && !visible.length && <p className="empty">표시할 기록이 없어요.</p>}
       {visible.map(row => {
         const reflection = reflectionByChoice.get(`${row.id}:${row.did}`);
         const done = row.did === 'a' || row.did === 'b';
@@ -116,10 +122,12 @@ export function HistoryScreen() {
               <p>회고: <strong>{reflectionRatingLabel(reflection.rating)}</strong></p>
               {reflection.note && <p className="context-text">{reflection.note}</p>}
             </div>}
-            {done && !reflection && !localError && <Link to={`/p/${row.id}`}>선택 후 느낌 남기기</Link>}
-            <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleDateString('ko-KR')}</time>
-            <button type="button" className="btn text" disabled={busy} aria-label={`${row.a} vs ${row.b} 삭제`}
-              onClick={() => void remove(row)}>삭제</button>
+            {done && !reflection && !localError && <Link to={`/p/${row.id}`} className="entry-link">선택 후 느낌 남기기</Link>}
+            <div className="entry-foot">
+              <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleDateString('ko-KR')}</time>
+              <button type="button" className="btn text" disabled={busy} aria-label={`${row.a} vs ${row.b} 삭제`}
+                onClick={() => void remove(row)}>삭제</button>
+            </div>
           </section>
         );
       })}

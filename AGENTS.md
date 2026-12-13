@@ -24,9 +24,12 @@
 - 배경: 토스 미니앱 호응 저조. 서버 기록상 10/18 이후 4주간 고민 등록 2건(10/19)뿐. 사용자 결정: 수정해서 정식 앱(스토어)으로 출시
 - 사용자가 승인한 계획(모두 AI 추천안 채택): ① A vs B 즉답 + 친구 투표 중심으로 변경(기존 질문 3개 분석은 "더 정확하게"로 나중에 연결)
   ② 웹 버전을 먼저 만들어 지인 10~20명에게 시험 → ③ 반응 있으면 안드로이드(사업자 계정) → 아이폰. 토스 미니앱은 그대로 유지(새 기능은 넣지 않음)
-- 디자인: **팝**(노랑 바탕·굵은 검은 테두리·Black Han Sans), 폰 다크 모드에서는 블랙 팔레트. 시안: https://claude.ai/artifact/79sbJ176isZpfXLdit4xD7 (사용자 비공개 링크)
+- 디자인: **모던 미니멀**(2026-12-13 사용자 결정으로 전면 교체) — `#F2F4F6` 소프트 그레이 바탕, `#FFFFFF` 카드, 1px 미세 보더(`rgba(17,24,39,.06)`), 은은한 그림자(`0 2px 16px rgba(17,24,39,.05)`), 16~22px 라운드. 시스템 산세리프(`-apple-system, … 'Pretendard', 'Noto Sans KR'`), 굵기 700/600/500/400, 숫자 `tabular-nums`. A는 토스 블루(`#3182F6`/`#EBF4FF`), B는 코랄 레드(`#F04452`/`#FFEEF0`). 다크 모드는 `#101012`/`#1C1C20`/`#4A9EFF`/`#FF6B78`.
+  토큰·컴포넌트는 `web/src/styles.css` 한 파일, `web/index.html`의 `theme-color`도 같은 값. `@fontsource/black-han-sans` 의존성 제거(번들에서 웹폰트 자산 사라짐).
+  (이전 디자인: **팝** — 노랑 바탕 `#ffd93b`·굵은 검은 테두리·Black Han Sans. 시안: https://claude.ai/artifact/79sbJ176isZpfXLdit4xD7 (사용자 비공개 링크))
 - 구현(이 브랜치, **원격 미적용·미배포**)
-  - `web/`: Vite + React 단독 웹앱(TDS·토스 SDK 없음). `/` 입력, `/p/:id` 내 결정(결론·공유·집계·실제 선택), `/v/:code` 친구 투표, `/about` 안내. 테스트 8개
+  - `web/`: Vite + React 단독 웹앱(TDS·토스 SDK 없음). `/` 입력, `/p/:id` 내 결정(결론·공유·집계·실제 선택), `/v/:code` 친구 투표, `/about` 안내. vitest 테스트 333개(`npm run verify`)
+  - 홈 첫 화면은 브랜드+제목("이거, 저거?")+입력 카드+예시 칩+CTA만 두고, 기준 선택·초안 안내·최근 결정은 아래 보조 영역으로 내렸다. `web/vite.config.ts`의 vitest `include`를 `src/**/*.test.{ts,tsx}`로 제한(scripts/·qa/의 `*.test.mjs`는 `node --test`용이라 함께 수집되면 `No test suite found`로 실패)
   - `supabase/migrations/20261115000000_vs_polls_and_votes.sql`: `vs_polls`, `vs_votes`, 한도 표, RPC(`vs_my_poll`, `vs_share`, `vs_shared_poll`, `vs_vote`, `vs_set_did`, `vs_delete_poll`), 2개월 자동 삭제.
     친구는 투표한 뒤에만 표 수·지니의 선택을 봄. 로컬 Postgres로 권한·한도·삭제 검증 완료. 적용 후 파일명을 원격 버전으로 바꾸고 advisors 점검
   - `supabase/functions/vs-decide/index.ts`: 두 선택지 → OpenAI(기존 secret 공용) → 하나 선택 후 저장. 사용자 하루 30건·전체 300건. 허용 Origin은 코드의 `DEFAULT_ORIGINS`(배포 주소 정해지면 추가)
