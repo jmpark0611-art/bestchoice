@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const [, , ipa, out, planPath, expectedBuild, expectedTeam, certSha1] = process.argv;
+// App Store Connect rejects a marketing version that is not higher than the previously approved one.
+const EXPECTED_VERSION = process.env.APP_VERSION || '1.1';
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 << 20, ...opts });
 const tryRun = (cmd, args) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -110,7 +112,7 @@ const checks = {
   codesignVerifyDeepStrict: codesignVerify.ok,
   bundleId: info.CFBundleIdentifier === 'com.jmpark0611.genie',
   displayName: info.CFBundleDisplayName === '결정해지니',
-  marketingVersion: info.CFBundleShortVersionString === '1.0',
+  marketingVersion: info.CFBundleShortVersionString === EXPECTED_VERSION,
   buildNumber: info.CFBundleVersion === expectedBuild,
   exportComplianceDeclared: info.ITSAppUsesNonExemptEncryption === false,
   buildNumberUniqueVsAppStoreConnect: plan.existingNumericBuildMax === null || Number(expectedBuild) > plan.existingNumericBuildMax,
