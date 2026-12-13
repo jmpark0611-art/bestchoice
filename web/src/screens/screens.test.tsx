@@ -70,6 +70,7 @@ describe('HomeScreen', () => {
     await user.type(screen.getByLabelText('B'), '짬뽕');
     await user.type(screen.getByLabelText(/상황 한 줄/), '어제도 면');
     await user.click(cta);
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(api.decide).toHaveBeenCalledWith({ a: '짜장면', b: '짬뽕', note: '어제도 면' });
     expect(await screen.findByText('짬뽕!')).toBeInTheDocument();
     expect(screen.getByText('국물이 당기는 날이에요.')).toBeInTheDocument();
@@ -82,6 +83,7 @@ describe('HomeScreen', () => {
     open('/');
     await user.click(screen.getByRole('button', { name: '짜장면 vs 짬뽕' }));
     await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('최근 결정');
     expect(screen.getByLabelText('A')).toHaveValue('짜장면');
     expect(await screen.findByRole('link', { name: '짜장면 vs 짬뽕 짬뽕' })).toHaveAttribute('href', '/p/saved');
@@ -94,7 +96,8 @@ describe('HomeScreen', () => {
     const user = userEvent.setup();
     const view = open('/');
     await user.click(screen.getByRole('button', { name: '짜장면 vs 짬뽕' }));
-    await user.dblClick(screen.getByRole('button', { name: '딱 정해줘' }));
+    await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+    await user.dblClick(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(api.decide).toHaveBeenCalledTimes(1);
     view.unmount();
     finish({ kind: 'pick', id: 'late' });
@@ -119,6 +122,7 @@ describe('HomeScreen', () => {
     await user.click(screen.getByRole('button', { name: '이직한다 vs 남는다' }));
     expect(screen.getByLabelText('A')).toHaveValue('이직한다');
     await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(await screen.findByRole('link', { name: '109' })).toHaveAttribute('href', 'tel:109');
   });
 
@@ -128,6 +132,7 @@ describe('HomeScreen', () => {
     open('/');
     await user.click(screen.getByRole('button', { name: '짜장면 vs 짬뽕' }));
     await user.click(screen.getByRole('button', { name: '딱 정해줘' }));
+    await user.click(screen.getByRole('button', { name: '동의하고 보내기' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('내일');
     expect(screen.getByLabelText('A')).toHaveValue('짜장면');
   });

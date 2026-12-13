@@ -5,8 +5,10 @@ import { HomeScreen } from './screens/HomeScreen';
 import { PollScreen } from './screens/PollScreen';
 import { VoteScreen } from './screens/VoteScreen';
 import { ContentPolicyScreen } from './screens/ContentPolicyScreen';
+import { LegalInfoScreen, type GuestDeletionActions } from './screens/LegalInfoScreen';
 
-export function App() {
+// The normal boot path supplies no actions until a real backend is verified.
+export function App({ guestDeletion }: { guestDeletion?: GuestDeletionActions } = {}) {
   return (
     <Routes>
       <Route path="/history" element={<HistoryScreen />} />
@@ -15,6 +17,8 @@ export function App() {
       <Route path="/p/:id" element={<PollScreen />} />
       <Route path="/v/:code" element={<VoteScreen />} />
       <Route path="/about" element={<AboutScreen />} />
+      <Route path="/privacy" element={<LegalInfoScreen document="privacy" />} />
+      <Route path="/delete-data" element={<LegalInfoScreen document="deletion" guestDeletion={guestDeletion} />} />
       <Route path="/content-policy" element={<ContentPolicyScreen />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

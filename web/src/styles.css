@@ -644,3 +644,61 @@ h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--sub); }
   .vote { min-height: 132px; }
   .screen { gap: 12px; }
 }
+
+/* 법적 고지·게스트 삭제 요청 — 모던 미니멀 톤(순백 카드, 1px 보더, 라운드) */
+.decision-report .btn.text { min-height: 44px; }
+.legal-entry, .legal-document, .legal-heading, .legal-section, .legal-contact, .legal-links {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-wrap: anywhere;
+}
+.legal-entry {
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+}
+.legal-entry h3 { font-size: 15px; }
+.legal-entry p, .legal-document p { margin: 0; }
+.legal-entry p { color: var(--sub); font-size: 14px; line-height: 1.62; }
+.legal-links { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.legal-links .btn { flex: 1 1 140px; width: auto; min-width: 0; min-height: 44px; padding: 12px 14px; font-size: 14.5px; white-space: normal; overflow-wrap: anywhere; }
+.legal-back { display: flex; align-items: center; min-height: 44px; padding: 8px 2px; color: var(--sub); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.legal-document { gap: 20px; line-height: 1.75; color: var(--sub); font-size: 14.5px; }
+.legal-heading { gap: 8px; }
+.legal-document h1 { font-size: clamp(24px, 7vw, 30px); line-height: 1.3; }
+.legal-document h1:focus-visible { outline: none; }
+.legal-document h2 { font-size: 18px; line-height: 1.42; color: var(--ink); }
+.legal-section { gap: 10px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.legal-section h2:focus-visible { outline: none; }
+.legal-facts { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.legal-facts > div { padding: 12px 14px; background: var(--surface-2); border-left: 3px solid var(--a); border-radius: var(--r-sm); }
+.legal-facts dt { color: var(--ink); font-weight: 600; font-size: 14px; }
+.legal-facts dd { margin: 4px 0 0; }
+.legal-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding-left: 22px; }
+.legal-steps li { padding-left: 4px; }
+.legal-section form { display: flex; flex-direction: column; gap: 12px; }
+.legal-section form label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; color: var(--sub); font-size: 13.5px; line-height: 1.55; }
+.legal-section form input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--a); }
+.legal-section [role="status"] { padding: 14px 16px; background: var(--a-weak); border: 1px solid var(--a-line); border-radius: var(--r-md); color: var(--ink); font-size: 14px; line-height: 1.6; }
+.legal-section [role="status"] p { margin: 0; }
+.legal-section [role="status"] p + p { margin-top: 6px; }
+.legal-section [role="alert"] { color: var(--b); font-size: 13.5px; font-weight: 600; }
+.legal-contact { gap: 8px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.legal-contact .btn { margin-top: 4px; }
+.legal-contact-address { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
+
+/* OpenAI 전송 동의 — 화면 전체 모달 */
+.consent-panel {
+  display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  padding: 20px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r-lg); box-shadow: var(--shadow-raised); overflow-wrap: anywhere;
+}
+.consent-panel h1 { font-size: clamp(24px, 7vw, 32px); line-height: 1.22; }
+.consent-panel p, .consent-fields { margin: 0; }
+.consent-panel p { color: var(--sub); font-size: 14px; line-height: 1.65; }
+.consent-fields { display: grid; grid-template-columns: minmax(0, 6em) minmax(0, 1fr); gap: 10px 12px; padding: 14px 16px; background: var(--surface-2); border-radius: var(--r-md); border: 1px solid var(--line); font-size: 14px; }
+.consent-fields dt { color: var(--hint); font-size: 13px; font-weight: 600; }
+.consent-fields dd { margin: 0; color: var(--ink); white-space: pre-wrap; }
+.consent-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.consent-actions .btn { flex: 1 1 140px; width: auto; }
+.consent-actions .btn:focus-visible { outline: 2px solid var(--a); outline-offset: 3px; }
