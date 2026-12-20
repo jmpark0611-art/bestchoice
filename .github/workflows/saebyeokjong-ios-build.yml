@@ -1,10 +1,11 @@
 name: 새벽종 iOS App Store IPA
 
 # 결정해지니(bestchoice, ci/genie-ios-build)에서 서명 IPA까지 성공한 방식을 새벽종 Capacitor 8.7.1(SPM) 프로젝트에 맞게 옮김.
-# 내보내기만 함: App Store Connect 업로드·심사 제출 없음.
+# 서명 IPA를 만들어 검증한 뒤 App Store Connect 에 업로드함(Genie ci/genie-ios-upload 와 같은 altool + API 키 방식). 심사 제출·테스터 초대·메타데이터 변경 없음.
 # 서명 입력은 저장소 시크릿(절대 출력하지 않음): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD.
 # BUILD_MODE: unsigned(기본, push 포함) = 서명 없는 Release 아카이브 컴파일 점검까지만 하고 끝남(시크릿 사용 안 함).
-#             signed(workflow_dispatch 에서만 선택) = 서명 IPA 내보내기. 업로드는 하지 않음.
+#             signed = 서명 IPA 내보내기 + App Store Connect 업로드.
+# push 는 signed 로 동작함(2026-12-20, 소유자 승인: 최종 심사 제출 전까지 진행).
 # App Store Connect 쪽 쓰기는 기존 배포 인증서가 든 IOS_APP_STORE 프로파일 1개를 재사용하거나 새로 만드는 것뿐(소유자 승인 필요).
 # 저장소 배치 가정: 이 워크플로 파일은 .github/workflows/ 에, 새벽종 iOS 프로젝트는 ios-project/ 아래에 둠.
 on:
@@ -13,11 +14,11 @@ on:
   workflow_dispatch:
     inputs:
       build_mode:
-        description: 'unsigned = 서명 없는 컴파일 점검만 / signed = 서명 IPA 내보내기 (업로드 없음)'
+        description: 'unsigned = 서명 없는 컴파일 점검만 / signed = 서명 IPA 내보내기 + App Store Connect 업로드'
         type: choice
         options: [unsigned, signed]
         required: false
-        default: unsigned
+        default: signed
       build_number:
         description: '빌드 번호 (CFBundleVersion)'
         required: false
@@ -40,7 +41,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     env:
-      BUILD_MODE: ${{ github.event.inputs.build_mode || 'unsigned' }}
+      BUILD_MODE: ${{ github.event.inputs.build_mode || 'signed' }}
       HAS_SECRETS: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' && secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.IOS_DIST_CERT_PASSWORD != '' }}
       OUT: ${{ github.workspace }}/sbj-ios-out
     defaults:
@@ -183,7 +184,7 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/SBJ.xcarchive" archive | tail -40
 
-      - name: Export App Store IPA (export only, no upload)
+      - name: Export App Store IPA
         if: env.HAS_SIGNING == 'true'
         run: |
           set -euo pipefail
@@ -216,7 +217,49 @@ jobs:
           node ci/verify.mjs "$OUT/saebyeokjong-ios-1.0.0-$BUILD_NUMBER.ipa" "$OUT/saebyeokjong-ios-verification.json" \
             "$OUT/asc-plan.json" "$BUILD_NUMBER" "$TEAM_ID" "$CERT_SHA1"
           ( cd "$OUT" && shasum -a 256 *.ipa *.zip | tee SHA256SUMS )
-          { echo '## 새벽종 iOS 1.0.0 IPA (업로드 안 함)'; echo '검증 결과:'; cat "$OUT/saebyeokjong-ios-verification.json"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## 새벽종 iOS 1.0.0 서명 IPA 검증'; echo '검증 결과:'; cat "$OUT/saebyeokjong-ios-verification.json"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate and upload the verified IPA to App Store Connect (no review submission)
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] || { echo "::error::ASC secrets missing"; exit 1; }
+          IPA="$OUT/saebyeokjong-ios-1.0.0-$BUILD_NUMBER.ipa"
+          node -e "const v=require('$OUT/saebyeokjong-ios-verification.json'); if(v.status!=='signed-app-store-ipa-verified-not-uploaded'||!Object.values(v.checks).every(Boolean)||v.app.build!=='${BUILD_NUMBER}'||v.app.version!=='1.0.0'||v.app.bundleId!=='${BUNDLE_ID}'){console.error('verification json check failed');process.exit(1)} console.log('verified', v.app.bundleId, v.app.version, v.app.build)"
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEYFILE="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          if printf '%s' "$ASC_KEY_P8" | grep -q 'BEGIN PRIVATE KEY'; then printf '%s\n' "$ASC_KEY_P8" > "$KEYFILE"
+          else printf '%s' "$ASC_KEY_P8" | base64 --decode > "$KEYFILE"; fi
+          chmod 600 "$KEYFILE"
+          VS="$RUNNER_TEMP/altool-validate.log"
+          US="$RUNNER_TEMP/altool-upload.log"
+          # altool can exit 0 while printing "VERIFY FAILED"/"UPLOAD FAILED", so require the explicit success line.
+          set +e
+          xcrun altool --validate-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$VS"
+          validate_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$validate_status" != "0" ] || grep -q 'VERIFY FAILED' "$VS" || ! grep -q 'VERIFY SUCCEEDED' "$VS"; then
+            echo "::error::App Store Connect validation failed (exit $validate_status)"
+            grep -E 'ERROR|FAILED|Invalid|must contain|detail :|title :' "$VS" | head -20 || true
+            exit 1
+          fi
+          set +e
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$US"
+          upload_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$upload_status" != "0" ] || grep -q 'UPLOAD FAILED' "$US" || ! grep -q 'UPLOAD SUCCEEDED' "$US"; then
+            echo "::error::App Store Connect upload failed (exit $upload_status)"
+            grep -E 'ERROR|FAILED|Invalid|must contain|detail :|title :' "$US" | head -20 || true
+            exit 1
+          fi
+          {
+            echo "## 새벽종 iOS 1.0.0 ($BUILD_NUMBER) uploaded to App Store Connect"
+            echo "Not submitted for review."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep IPA, archive and verification (3 days)
         if: env.HAS_SIGNING == 'true'
@@ -232,9 +275,10 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-      - name: Remove keychain and profiles
+      - name: Remove keychain, profiles and API key
         if: always()
         run: |
+          rm -rf "$HOME/.appstoreconnect/private_keys"
           [ -n "${KC:-}" ] && security delete-keychain "$KC" || true
           rm -f "$RUNNER_TEMP"/*.mobileprovision "$RUNNER_TEMP"/profile.plist "$RUNNER_TEMP"/dist.p12
           rm -rf "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
