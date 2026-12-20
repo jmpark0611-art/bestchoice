@@ -1,0 +1,237 @@
+name: 새벽종 iOS App Store IPA
+
+# 결정해지니(bestchoice, ci/genie-ios-build)에서 서명 IPA까지 성공한 방식을 새벽종 Capacitor 8.7.1(SPM) 프로젝트에 맞게 옮김.
+# 내보내기만 함: App Store Connect 업로드·심사 제출 없음.
+# 서명 입력은 저장소 시크릿(절대 출력하지 않음): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD.
+# BUILD_MODE: unsigned(기본, push 포함) = 서명 없는 Release 아카이브 컴파일 점검까지만 하고 끝남(시크릿 사용 안 함).
+#             signed(workflow_dispatch 에서만 선택) = 서명 IPA 내보내기. 업로드는 하지 않음.
+# App Store Connect 쪽 쓰기는 기존 배포 인증서가 든 IOS_APP_STORE 프로파일 1개를 재사용하거나 새로 만드는 것뿐(소유자 승인 필요).
+# 저장소 배치 가정: 이 워크플로 파일은 .github/workflows/ 에, 새벽종 iOS 프로젝트는 ios-project/ 아래에 둠.
+on:
+  push:
+    branches: [saebyeokjong-ios-ci]
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: 'unsigned = 서명 없는 컴파일 점검만 / signed = 서명 IPA 내보내기 (업로드 없음)'
+        type: choice
+        options: [unsigned, signed]
+        required: false
+        default: unsigned
+      build_number:
+        description: '빌드 번호 (CFBundleVersion)'
+        required: false
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: saebyeokjong-ios-build
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: com.saebyeokjong.app
+  APP_DIR: ios-project
+
+jobs:
+  ios:
+    if: github.repository == 'jmpark0611-art/bestchoice' && github.ref == 'refs/heads/saebyeokjong-ios-ci'
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      BUILD_MODE: ${{ github.event.inputs.build_mode || 'unsigned' }}
+      HAS_SECRETS: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' && secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.IOS_DIST_CERT_PASSWORD != '' }}
+      OUT: ${{ github.workspace }}/sbj-ios-out
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Decide build mode
+        run: |
+          set -euo pipefail
+          echo "BUILD_MODE=$BUILD_MODE"
+          if [ "$BUILD_MODE" = "signed" ]; then
+            if [ "$HAS_SECRETS" != "true" ]; then echo "::error::signed mode requested but signing secrets are missing"; exit 1; fi
+            echo "HAS_SIGNING=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_SIGNING=false" >> "$GITHUB_ENV"
+            echo "Unsigned compile check only (no signing secrets used, no App Store Connect calls)."
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 26+ (App Store requires iOS 26 SDK since 2026-04-28)
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$XCODE" ]; then echo "::error::No Xcode 26 on this runner image"; exit 1; fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iphoneos SDK $SDK"
+          case "$SDK" in 26.*) ;; *) echo "::error::iPhoneOS SDK is $SDK, need 26.x"; exit 1;; esac
+          mkdir -p "$OUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: npm ci + cap sync ios (www v118 -> ios/App/App/public)
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx cap sync ios
+          test -f ios/App/App/public/index.html
+          cat ios/App/App/capacitor.config.json; echo
+          plutil -p ios/App/App/App/Info.plist | grep -E 'CFBundle(DisplayName|DevelopmentRegion|Localizations)|ITSAppUsesNonExemptEncryption|UISupportedInterfaceOrientations' -A2
+          grep -E 'TARGETED_DEVICE_FAMILY|MARKETING_VERSION|CURRENT_PROJECT_VERSION|PRODUCT_BUNDLE_IDENTIFIER' ios/App/App.xcodeproj/project.pbxproj | sort -u
+
+      - name: Import the existing Apple Distribution certificate (temporary keychain)
+        if: env.HAS_SIGNING == 'true'
+        env:
+          P12_B64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/sbj-signing.keychain-db"
+          KCPW=$(openssl rand -hex 24)
+          echo "::add-mask::$KCPW"
+          printf '%s' "$P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KC"
+          COUNT=$(security find-identity -v -p codesigning "$KC" | grep -c 'Distribution: ' || true)
+          [ "$COUNT" = "1" ] || { echo "::error::Expected exactly one Apple Distribution identity, found $COUNT"; exit 1; }
+          PEM=$(security find-certificate -a -c "Distribution: " -p "$KC")
+          SERIAL=$(printf '%s\n' "$PEM" | openssl x509 -noout -serial | cut -d= -f2)
+          SHA1=$(printf '%s\n' "$PEM" | openssl x509 -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')
+          printf '%s\n' "$PEM" | openssl x509 -noout -subject -enddate
+          printf '%s\n' "$PEM" | openssl x509 -noout -checkend 0 || { echo "::error::Distribution certificate expired"; exit 1; }
+          { echo "KC=$KC"; echo "CERT_SERIAL=$SERIAL"; echo "CERT_SHA1=$SHA1"; } >> "$GITHUB_ENV"
+
+      - name: App Store Connect - bundle id, next build number, App Store profile
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          WANT_BUILD: ${{ github.event.inputs.build_number || '1' }}
+        run: |
+          set -euo pipefail
+          # ci/asc.mjs: Genie asc.mjs plan 을 옮긴 것. com.saebyeokjong.app 번들 ID가 개발자 포털에 없으면 멈춤(만들지 않음).
+          ASC_OUT="$OUT/asc-plan.json" PROFILE_OUT="$RUNNER_TEMP/sbj.mobileprovision" WANT_BUILD="$WANT_BUILD" \
+            node "$APP_DIR/ci/asc.mjs" plan "$CERT_SERIAL" "$BUNDLE_ID"
+          UUID=$(node -p "require('$OUT/asc-plan.json').profile.uuid")
+          TEAM=$(node -p "require('$OUT/asc-plan.json').bundleIdResource.teamId")
+          BUILD=$(node -p "require('$OUT/asc-plan.json').buildNumber")
+          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$d"; cp "$RUNNER_TEMP/sbj.mobileprovision" "$d/$UUID.mobileprovision"; done
+          security cms -D -i "$RUNNER_TEMP/sbj.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          PTEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
+          [ "$PTEAM" = "$TEAM" ] || { echo "::error::Profile team $PTEAM != bundle team $TEAM"; exit 1; }
+          { echo "PROFILE_UUID=$UUID"; echo "TEAM_ID=$TEAM"; echo "BUILD_NUMBER=$BUILD"; } >> "$GITHUB_ENV"
+
+      - name: Signing and build number settings (CI checkout only)
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set -euo pipefail
+          if [ "$HAS_SIGNING" = "true" ]; then
+            node ci/prepare.mjs . "$BUILD_NUMBER" "$TEAM_ID" "$PROFILE_UUID"
+          else
+            node ci/prepare.mjs . "${{ github.event.inputs.build_number || '1' }}"
+          fi
+
+      - name: Resolve Swift packages
+        working-directory: ${{ env.APP_DIR }}/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -resolvePackageDependencies
+
+      - name: Unsigned preflight archive (no signing secrets)
+        if: env.HAS_SIGNING != 'true'
+        working-directory: ${{ env.APP_DIR }}/ios/App
+        run: |
+          set -euo pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/SBJ-unsigned.xcarchive" CODE_SIGNING_ALLOWED=NO archive | tail -40
+          APP="$RUNNER_TEMP/SBJ-unsigned.xcarchive/Products/Applications/App.app"
+          plutil -p "$APP/Info.plist" | grep -E 'CFBundle(Identifier|DisplayName|ShortVersionString|Version)|DTSDKName|MinimumOSVersion|UIDeviceFamily' -A3
+          test -f "$APP/App" && echo "UNSIGNED_APP_BINARY_OK $(stat -f %z "$APP/App") bytes"
+          file "$APP/App"
+          ls "$APP" | head -20
+          {
+            echo "## 서명 없는 미리 점검 통과"
+            echo "BUILD_MODE=$BUILD_MODE — 서명·App Store Connect 호출 없이 컴파일 점검만 했습니다. IPA는 만들지 않았습니다."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Archive (Release, generic iOS, existing certificate + App Store profile)
+        if: env.HAS_SIGNING == 'true'
+        working-directory: ${{ env.APP_DIR }}/ios/App
+        run: |
+          set -euo pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/SBJ.xcarchive" archive | tail -40
+
+      - name: Export App Store IPA (export only, no upload)
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_UUID}</string></dict>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+            <key>stripSwiftSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SBJ.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" | tail -20
+          mv "$RUNNER_TEMP/export/"*.ipa "$OUT/saebyeokjong-ios-1.0.0-$BUILD_NUMBER.ipa"
+          ditto -c -k --keepParent "$RUNNER_TEMP/SBJ.xcarchive" "$OUT/saebyeokjong-ios-1.0.0-$BUILD_NUMBER.xcarchive.zip"
+
+      - name: Verify IPA
+        if: env.HAS_SIGNING == 'true'
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set -euo pipefail
+          node ci/verify.mjs "$OUT/saebyeokjong-ios-1.0.0-$BUILD_NUMBER.ipa" "$OUT/saebyeokjong-ios-verification.json" \
+            "$OUT/asc-plan.json" "$BUILD_NUMBER" "$TEAM_ID" "$CERT_SHA1"
+          ( cd "$OUT" && shasum -a 256 *.ipa *.zip | tee SHA256SUMS )
+          { echo '## 새벽종 iOS 1.0.0 IPA (업로드 안 함)'; echo '검증 결과:'; cat "$OUT/saebyeokjong-ios-verification.json"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep IPA, archive and verification (3 days)
+        if: env.HAS_SIGNING == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: saebyeokjong-ios-release-${{ github.run_id }}
+          path: |
+            ${{ env.OUT }}/saebyeokjong-ios-1.0.0-*.ipa
+            ${{ env.OUT }}/saebyeokjong-ios-1.0.0-*.xcarchive.zip
+            ${{ env.OUT }}/saebyeokjong-ios-verification.json
+            ${{ env.OUT }}/SHA256SUMS
+            ${{ env.OUT }}/asc-plan.json
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Remove keychain and profiles
+        if: always()
+        run: |
+          [ -n "${KC:-}" ] && security delete-keychain "$KC" || true
+          rm -f "$RUNNER_TEMP"/*.mobileprovision "$RUNNER_TEMP"/profile.plist "$RUNNER_TEMP"/dist.p12
+          rm -rf "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"

@@ -1,0 +1,12 @@
+{
+  "appId": "com.saebyeokjong.app",
+  "appName": "새벽종",
+  "webDir": "www",
+  "backgroundColor": "#F0A848",
+  "ios": {
+    "backgroundColor": "#F0A848",
+    "contentInset": "never",
+    "preferredContentMode": "mobile",
+    "scrollEnabled": false
+  }
+}
